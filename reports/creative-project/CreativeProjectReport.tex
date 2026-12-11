@@ -1,0 +1,338 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=0.9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit,arrows.meta,backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{itemsep=2pt,topsep=3pt,parsep=0pt}
+\setlength{\parskip}{3pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\parindent}{0pt}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\title{\vspace{-1.6em}LLM Architecture Benchmark Lab\\[2pt]\large Creative Project Report}
+\author{Tengis Kelley (TK-71421) \quad\textbullet\quad CSE 5306, Fall 2026}
+\date{December 11, 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1.5em}
+
+% =====================================================================
+\section{Project Overview and Technology Choices}
+
+My application benchmarks small language models with different architectures on a
+free-tier AWS EC2 \textbf{t3.micro} (2 vCPUs, 1\,GiB of RAM, no GPU). Every model runs on
+the same machine and the models are grouped into size tiers (about 130M, 350M and 0.5B
+parameters), so a difference in speed or memory reflects the architecture rather than the
+size. The lineup covers four designs: multi-head attention (GPT-2), grouped-query attention
+(SmolLM2, Qwen2.5), state-space models (Mamba) and hybrids (LFM2.5 mixes short
+convolutions with attention, Granite-4.0-H mixes Mamba-2 with attention). In total there are
+8 models and 21 quantized model files.
+
+From the web interface I can register models, launch \emph{sweeps} that change one setting
+at a time (quantization, context length, threads, KV-cache type) and watch them progress
+live. A dashboard compares the results: time to first token (TTFT), prefill and decode speed,
+bytes of text per second and imputed cost per million tokens. There is also a blind arena,
+where two models answer the same prompt and I vote (rated with Elo), and a Findings page that
+shows my written prediction for each experiment next to the value measured in the database.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, fill=white, align=center, font=\small,
+              minimum height=2.3em, inner sep=4pt},
+  arr/.style={-{Stealth[length=5pt]}, thick},
+  lbl/.style={font=\scriptsize, align=center},
+  every fit/.style={draw, dashed, rounded corners=4pt, inner sep=7pt}]
+  \node[box] (react) {React UI\\\scriptsize Vite :5173};
+  \node[box, right=1.15cm of react] (api) {FastAPI backend\\\scriptsize :8000};
+  \node[box, below=0.9cm of api] (db) {MongoDB\\\scriptsize Docker :27017};
+  \node[box, right=2.5cm of api] (worker) {Benchmark worker\\\scriptsize FastAPI, 127.0.0.1:8000};
+  \node[box, right=1.0cm of worker] (llama) {\code{llama-server}\\\scriptsize llama.cpp b12600};
+  \node[box, below=0.9cm of llama] (disk) {GGUF files\\\scriptsize EBS disk, $\sim$4.9\,GB};
+  \node[box, below=0.9cm of worker] (proc) {\code{/proc}\\\scriptsize RAM, steal, faults};
+
+  \draw[arr] ([yshift=3pt]react.east) -- ([yshift=3pt]api.west);
+  \draw[arr] ([yshift=-3pt]api.west) -- node[lbl, below=1pt] {SSE} ([yshift=-3pt]react.east);
+  \draw[arr, <->] (api) -- (db);
+  \draw[arr] ([yshift=3pt]api.east) -- node[lbl, above=1pt] {SSH tunnel\\(local :8001)} ([yshift=3pt]worker.west);
+  \draw[arr] ([yshift=-3pt]worker.west) -- node[lbl, below=1pt] {SSE} ([yshift=-3pt]api.east);
+  \draw[arr, <->] (worker) -- (llama);
+  \draw[arr] (disk) -- node[lbl, right] {load} (llama);
+  \draw[arr] (proc) -- node[lbl, right] {read} (worker);
+
+  \begin{scope}[on background layer]
+    \node[fit=(react)(api)(db), label={[font=\small\bfseries]above:Laptop}] {};
+    \node[fit=(worker)(llama)(disk)(proc), label={[font=\small\bfseries]above:EC2 t3.micro (1\,GiB)}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{System architecture. Only the worker and \code{llama-server} run on the t3.micro, so
+the models get as much of the 1\,GiB as possible. Nothing on the instance is exposed to the
+internet: the laptop reaches the worker only through an SSH tunnel.}
+\label{fig:arch}
+\end{figure}
+
+\textbf{How one benchmark run flows.} The Runs page sends a sweep to
+\code{POST /api/runs}. FastAPI validates it, stores a run document in MongoDB, answers
+\code{202 Accepted} and continues in a background task. For each configuration, the runner
+asks the worker (over the tunnel) to start \code{llama-server} with those settings, then
+requests one warmup and five timed generations. The worker streams the tokens back as
+Server-Sent Events (SSE) and ends each run with a \code{result} event holding the
+measurements. The backend computes the median and 95th percentile, flags disturbed samples,
+saves a results document, and pushes progress to the browser over a second SSE stream.
+
+FastAPI, MongoDB, React, SCSS and llama.cpp were all new to me; EC2 was familiar from earlier
+modules. I first picked FastAPI and MongoDB because they plug straight into Python. Once I was
+building, the deciding features turned out to be async request handling (benchmarks run for
+minutes) and flexible documents (every architecture reports different numbers).
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{2.1cm} X@{}}
+\toprule
+Technology & Role & Why I chose it \\
+\midrule
+FastAPI (Python) & Backend and EC2 worker &
+  Async, so one process can stream a slow EC2 run while serving the UI. Pydantic validates
+  every request at the edge, and the generated \code{/docs} page doubled as my test console.
+  Python is my strongest language, and the same framework runs on both machines. \\
+MongoDB (PyMongo async) & Storage &
+  Results are naturally nested (configuration $\to$ samples $\to$ metrics), and the model
+  details differ by architecture: Mamba has a recurrent state and no KV cache. Documents
+  hold both without a schema change per model. \\
+React (Vite) + SCSS & Dashboard UI &
+  Pages re-render from state as live progress events arrive. SCSS variables and mixins
+  give one responsive theme across five pages. \\
+llama.cpp, GGUF & Model inference &
+  Runs quantized models on a CPU in under 1\,GiB, supports all four architectures, and
+  reports its own timings. A prebuilt release binary avoids compiling on 1\,GiB. \\
+EC2 t3.micro & Hardware &
+  A \$0 budget, and the hardware limit is the point of the experiments. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Technical Challenges and Learning}
+
+\subsection{Hardest concept: how architecture turns into hardware cost}
+
+The hardest thing to learn was not a framework. It was understanding what the different
+attention mechanisms trade off, and how those trade-offs become memory and speed on real
+hardware. I worked through it by writing a prediction before every measurement
+(\code{docs/experiments.md}).
+
+\emph{Memory.} An attention layer keeps a key and a value for every earlier token (the KV
+cache), so memory grows in a straight line with context length:
+$2 \times \text{layers} \times \text{ctx} \times \text{KV heads} \times \text{head dim} \times 2\,\text{B}$.
+My predictions from this formula matched every value llama.cpp reported (SmolLM2-135M at
+context 2048: 45.00\,MiB predicted, 45.00\,MiB measured). Figure~\ref{fig:arch-cost}a shows
+why it matters on 1\,GiB: at context 8192, SmolLM2-360M needs 320\,MiB of cache, while the
+hybrids need 96 and 32\,MiB because only 6 of 16 and 4 of 32 of their layers are attention.
+Mamba keeps a fixed 7\,MiB state at any context length.
+
+\emph{Speed.} Generating each token reads every weight once, so decode is mostly limited by
+memory speed. LFM2.5 decoded 1.7$\times$ faster than SmolLM2-360M at the same size
+(Figure~\ref{fig:arch-cost}b). Granite has the same 32 layers as SmolLM2-360M yet is 1.4$\times$
+faster, so the \emph{type} of layer matters, not just the count. Several of my predictions were
+wrong, and those taught me the most. I expected Q8\_0 to beat Q4\_K\_M on every small model, but
+it only held for the SmolLM2 and Qwen transformers. I also expected two threads to give a large
+speedup, however the benchmark measured only 1.1--1.25$\times$. llama.cpp splits each matrix multiply across both
+threads, but a t3.micro's two vCPUs are two hyper-threads of \emph{one} physical core. They share
+its execution units and memory bandwidth, which is what decode waits on.
+
+\begin{figure}[h]
+\centering
+\pgfplotsset{
+  archbar/.style={
+    xbar, width=6.4cm, height=4.6cm, bar width=8pt,
+    ytick={0,1,2,3,4}, y tick label style={font=\scriptsize},
+    yticklabels={Mamba-370M (SSM),Granite-4.0-H (Hybrid),LFM2.5 (Hybrid),Qwen2.5-0.5B (GQA),SmolLM2-360M (GQA)},
+    x tick label style={font=\scriptsize}, xlabel style={font=\small},
+    title style={font=\small}, xmin=0,
+    nodes near coords, nodes near coords style={font=\scriptsize},
+    enlarge y limits=0.15, axis x line*=bottom, axis y line*=left}}
+\begin{tikzpicture}
+\begin{axis}[archbar, title={(a) KV cache at context 8192}, xlabel={MiB}, xmax=400]
+  \addplot[fill=blue!45, draw=blue!70!black] coordinates {
+    (320,4) (96,3) (96,2)
+    (32,1) (0,0)};
+\end{axis}
+\end{tikzpicture}\hspace{0.4cm}%
+\begin{tikzpicture}
+\begin{axis}[archbar, title={(b) Decode speed, Q4\_K\_M}, xlabel={tokens/s}, xmax=45, yticklabels={}]
+  \addplot[fill=orange!55, draw=orange!70!black] coordinates {
+    (21.8,4) (17.7,3) (36.5,2)
+    (30.0,1) (22.3,0)};
+\end{axis}
+\end{tikzpicture}
+\caption{Architecture as hardware cost on the t3.micro. (a) KV-cache size reported by
+llama.cpp; my formula predicted each value exactly. (b) \code{llama-bench} decode speed (128
+tokens, 2 threads). The hybrids use the least memory \emph{and} decode the fastest. Qwen2.5 is
+the 0.5B-tier reference.}
+\label{fig:arch-cost}
+\end{figure}
+
+\subsection{A significant problem: the Mamba-130M Q8\_0 file that would not load}
+
+During the first baseline run on the instance, every model file benchmarked except one:
+Mamba-130M at Q8\_0 failed within a second. The \code{llama-server} log showed that the file
+had quantized a tensor whose rows don't divide into Q8\_0's blocks of 32 values. Every
+published Q8\_0 file for this model had been made by an older llama.cpp, and my pinned build
+(b12600) refuses them. Dropping the file would have broken the quantization comparison for
+the whole 130M tier, so I made my own: I downloaded the F16 version and re-quantized it on the
+instance with \code{llama-quantize} from the same pinned build.
+
+That failed too, with a write error at 75\,MB. On Amazon Linux, \code{/tmp} is a
+\emph{tmpfs}: it lives in RAM, and on this instance it holds only about 457\,MB. Moving the
+work to the EBS (Elastic Block Store) disk fixed it, and all three Mamba-130M files (F16, Q8\_0, Q4\_K\_M) were then
+benchmarked.
+
+What I learned: a model file is tied to the version of the tool that produced it, which is
+why I pin one llama.cpp build for everything. On a 1\,GiB machine, the memory limit shows up in
+places you don't expect, even the temporary directory. The Q8\_0 block format also paid off
+later: each block of 32 numbers takes 34 bytes (32 one-byte values plus a 2-byte scale), so I
+predicted a q8\_0 KV cache would be $1.0625/2 = 0.53\times$ the size of f16. It measured
+0.531$\times$ on every model.
+
+\subsection{How the new technologies compare with earlier CSE 3300 work}
+
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{FastAPI vs.\ PHP.} In PHP each request ran a script from top to bottom, and I
+    checked \code{\$\_POST} fields by hand. In FastAPI I declare a Pydantic model (the worker's
+    \code{ServerConfig} lists context size, threads and cache type with limits), and bad input
+    is rejected with a 422 error before my code runs. Async background tasks let
+    \code{POST /api/runs} return immediately while a sweep runs for minutes, which a PHP
+    request could not do.
+  \item \textbf{MongoDB vs.\ MySQL.} With MySQL I designed every table up front and joined
+    them with foreign keys. Here, a model document \emph{embeds} its quantization variants
+    and tokenizer profile, because they are always read together. Results go in a
+    \emph{separate} collection that points to the run, because the dashboard queries across
+    all runs and the sample lists grow. It is the same normalization question as in SQL, but
+    I answer it per access pattern. Aggregation pipelines (\code{\$group}, \code{\$avg})
+    replaced \code{GROUP BY}.
+  \item \textbf{React vs.\ plain JavaScript.} Earlier I updated the page by hand after each
+    AJAX call, and it was easy for the page and the data to drift apart. In React each page is
+    a function of its state, so when a progress event updates the state, the page re-renders
+    itself.
+  \item \textbf{SSE vs.\ Socket.IO.} Socket.IO gave two-way messaging for the chat server.
+    Benchmark progress only flows from server to browser, so plain SSE over HTTP was enough.
+    It passes through the Vite proxy and the SSH tunnel unchanged.
+\end{itemize}
+
+% =====================================================================
+\section{AI Reflection}
+
+\textbf{Tool:} Claude Code (Anthropic) in VS Code, for the whole project. The full prompt and
+response log is in \code{CSE\_3300\_AI\_LOG.md}.
+
+\textbf{How I used it.} Until December 5, the AI built the infrastructure and plumbing (EC2
+setup scripts, the worker, the tunnel, test fakes) and one worked example per framework. I
+wrote the exercises and my experiment predictions by hand. On December 6, hand-coding all 21
+exercises was clearly too slow for the deadline, so the AI wrote the remaining code and I
+switched to learning it through mock oral exams, drawing the end-to-end request trace myself,
+and ``how would you change it'' drills. Two prompts that shaped the project:
+\begin{enumerate}[leftmargin=1.4em]
+  \item \emph{``\ldots please provide me the opportunity to learn \& implement portions that
+    involve the new framework as well as any opportunities to understand what affects the
+    models (not necessarily code).''} The response set up guided exercises and the
+    predict-then-measure experiments. I wrote every prediction before running anything on EC2,
+    and those notes became the Findings page.
+  \item \emph{``\ldots if I don't write the exercises and remaining parts by hand (taking far too
+    long) what can I do to make sure that I am taking away the knowledge that this project is
+    supposed to give me?''} The response proposed mock oral exams and a request trace. The mock
+    exams showed me exactly what I didn't understand, such as the difference between the Vite
+    proxy and the SSH tunnel, or when to embed data in MongoDB versus reference it.
+\end{enumerate}
+
+\textbf{A mistake in AI-generated work.} The AI wrote confident descriptions of features
+before they existed, and the rubric drifted away from the code. Before submitting, I had the
+AI check every rubric sentence against the code, line by line. It found three mismatches. The
+rubric said SSH tunnel latency was measured separately, but TTFT is measured on the instance,
+so the tunnel isn't included at all. It promised ``live metrics'' in the arena that only
+appeared after each answer finished. And it described a chart comparing the runner with
+\code{llama-bench} that didn't exist. I corrected the first in the text and built the other
+two: a live token count and tok/s while arena answers stream, and the validation chart, which
+shows the runner within about 12\% of \code{llama-bench} on all 21 files. Tests caught a
+smaller code bug: the runner's \code{asyncio.Lock} was created at import time, which ties it to
+one event loop, and pytest starts a new loop for every test. It now creates one lock per loop.
+The lesson for me is that AI output reads as correct whether it is or not. Checking it against
+the code or a test is what found these problems, not reading it.
+
+\textbf{AI-assisted component in my own words: the EC2 benchmark worker.} When a run is sent to the EC2 instance, 
+the models are not fetched during a benchmark. A setup script (\code{download\_models.py}) reads
+\code{config/models.json} and downloads each GGUF file from Hugging Face once, to the
+instance's EBS (Elastic Block Store) disk, in one folder per model. The files survive
+stopping and starting the instance. The worker is a small FastAPI app that runs as a system
+service and listens only on \code{127.0.0.1}, so the only way in using the SSH tunnel for enhanced security.
+
+To load a model, the backend calls \code{POST /server/start} with a file name, context size,
+thread count and KV-cache type. The worker checks that the path stays inside the models
+folder, then starts \code{llama-server} as a child process. It turns off settings that would
+skew the measurements: no prompt cache, no automatic shrinking to fit memory, one request
+slot. It polls \code{llama-server}'s health check until it answers 200 and records that as the
+load time. It also reads the load log for the architecture numbers I used in my KV-cache
+predictions. Only one model fits in 1\,GiB, so a lock makes the worker answer ``busy'' (409) to
+a second request instead of letting two runs fight over the two vCPUs. Because
+\code{llama-server} memory-maps the file, Linux can drop pages of the weights under memory
+pressure and read them back from disk later. That is what the ``paging'' flag detects.
+
+For each timed run (\code{POST /generate}), the worker resets the process's peak-memory
+counter and snapshots \code{/proc}. It then sends the prompt with temperature 0, a fixed seed
+and exactly 128 output tokens. It times the first token itself, which is why TTFT excludes the
+tunnel, and forwards every token as an SSE event. At the end it combines \code{llama-server}'s
+own prefill and decode timings with a second \code{/proc} snapshot (CPU steal, major page
+faults, swap growth, peak RAM) into one \code{result} event. The backend flags a sample if
+steal is above 5\%, swap grew or more than 100 pages were read back from disk, and reports the median, so one
+disturbed sample doesn't skew a configuration. In the final sweep, 27 of the 80
+configurations were flagged, and each had exactly one disturbed sample out of five.
+
+% =====================================================================
+\section{Lessons Learned and Future Improvements}
+
+\textbf{What I would do differently.}
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Learn the concepts before building.} I would start by re-watching 3Blue1Brown's
+    \href{https://www.youtube.com/playlist?list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi}{intro series on how LLMs work},
+    and ask for many more practice questions of the form ``given this
+    model config and this hardware, predict its memory and speed''. The predictions I did
+    work through, and comparing them with the experiment results, gave me an intuition for
+    which settings each metric is most sensitive to and how the settings interact. I wish I had
+    built that intuition earlier rather than while measuring.
+  \item \textbf{Decide the human/AI split up front.} I planned to hand-write every framework
+    exercise and changed course halfway due to unforseen time constraints. Planning around the time I actually had would have
+    left more time for the question-and-answer learning that worked best.
+  \item \textbf{Check AI claims as I go.} The rubric mismatches were only found at the end.
+    Checking each claim against the code as it was being written would have been quicker and faster to fix.
+\end{itemize}
+
+\textbf{What I would add with more time.}
+\begin{itemize}[leftmargin=1.2em]
+  \item \textbf{Two unfinished experiments:} what happens to steal \% and speed when the t3's
+    CPU credits run out mid-sweep, and whether TTFT grows faster than linearly with prompt
+    length for attention models but not for Mamba.
+  \item \textbf{Better quality measures.} LFM2.5's perplexity values are implausible (I
+    flagged them in the perplexity results), and the arena needs many more votes before its Elo
+    ratings mean much. A small task-based accuracy test would complement both.
+  \item \textbf{Adding models from the UI.} The ``Add a model'' form creates a registry entry
+    without files, so a new model still has to go through \code{models.json} and the import.
+  \item \textbf{More hardware.} The runner only needs a worker URL, so the same sweeps could run
+    on other instance types or my laptop GPU (I already have one \code{llama-bench} data point
+    for a GTX 1650 Ti). I plan to build on this for my CSE 5306 performance evaluation.
+\end{itemize}
+
+\end{document}
