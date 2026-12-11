@@ -1,0 +1,4 @@
+file	seconds	steal_pct	major_faults	swap_used_mb	status
+gpt2.Q4_K_M.gguf	17	0.0	32	48	ok
+gpt2.Q8_0.gguf	22	0.0	102	48	ok
+gpt2.f16.gguf	29	0.0	258	48	ok

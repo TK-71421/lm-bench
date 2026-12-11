@@ -1,0 +1,7 @@
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0
+pymongo==4.20.2
+# dev
+pytest==9.2.0
+ruff==0.17.6

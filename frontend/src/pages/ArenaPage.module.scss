@@ -1,0 +1,80 @@
+@use '../styles/tokens' as t;
+@use '../styles/mixins' as m;
+
+// Stacked on phones, side by side from md up.
+.panes {
+  display: grid;
+  gap: t.$space-4;
+  grid-template-columns: minmax(0, 1fr);
+
+  @include m.respond(md) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-2;
+  min-height: 10rem;
+  padding: t.$space-3 t.$space-4;
+  border: 1px solid var(--color-border);
+  border-radius: t.$radius-md;
+  background: var(--color-surface-alt);
+
+  &[aria-busy='true'] {
+    border-color: var(--color-primary);
+  }
+}
+
+.paneHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+}
+
+.answer {
+  flex: 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.metrics {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.reveal {
+  padding-top: t.$space-2;
+  border-top: 1px solid var(--color-border);
+  font-weight: 600;
+  animation: reveal t.$transition-med;
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
+
+.vote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: t.$space-2;
+  margin-top: t.$space-4;
+
+  p {
+    flex-basis: 100%;
+
+    @include m.respond(md) {
+      flex-basis: auto;
+      margin-left: t.$space-3;
+    }
+  }
+}

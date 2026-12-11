@@ -1,0 +1,205 @@
+@use 'tokens' as t;
+@use 'mixins' as m;
+
+// Shared building blocks for the pages: panels, form fields, alerts, data tables.
+// Global (not CSS Modules) because every page uses them.
+
+.panel {
+  margin-bottom: t.$space-5;
+  padding: t.$space-4 t.$space-5;
+  border: 1px solid var(--color-border);
+  border-radius: t.$radius-md;
+  background: var(--color-surface);
+
+  > h2 {
+    margin-bottom: t.$space-3;
+  }
+}
+
+.page-intro {
+  max-width: 48rem;
+  color: var(--color-text-muted);
+  margin-bottom: t.$space-5;
+}
+
+// Form fields stack on phones and flow into a grid on wider screens.
+.form-grid {
+  display: grid;
+  gap: t.$space-3 t.$space-4;
+  grid-template-columns: 1fr;
+
+  @include m.respond(sm) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include m.respond(lg) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .field--wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-1;
+
+  > label,
+  > .field__label {
+    font-weight: 600;
+    font-size: 0.875rem;
+  }
+
+  input:not([type='checkbox']),
+  select,
+  textarea {
+    width: 100%;
+    padding: t.$space-2 t.$space-3;
+    border: 1px solid var(--color-border);
+    border-radius: t.$radius-md;
+    background: var(--color-surface);
+  }
+
+  input[readonly] {
+    background: var(--color-surface-alt);
+  }
+
+  textarea {
+    resize: vertical;
+  }
+}
+
+.field--check {
+  flex-direction: row;
+  align-items: center;
+  gap: t.$space-2;
+}
+
+.field__hint {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+fieldset.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+    margin-bottom: t.$space-1;
+    font-weight: 600;
+    font-size: 0.875rem;
+  }
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: t.$space-2;
+  margin-top: t.$space-4;
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--color-primary);
+}
+
+.btn--danger {
+  border-color: var(--color-danger);
+  background: transparent;
+  color: var(--color-danger);
+}
+
+.btn--small {
+  padding: t.$space-1 t.$space-3;
+  font-size: 0.875rem;
+}
+
+.alert {
+  margin-bottom: t.$space-4;
+  padding: t.$space-3 t.$space-4;
+  border: 1px solid var(--color-danger);
+  border-radius: t.$radius-md;
+  background: var(--color-danger-bg);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.status-line {
+  color: var(--color-text-muted);
+  padding: t.$space-3 0;
+}
+
+// A plain data table that scrolls sideways on phones instead of squashing.
+.table-scroll {
+  overflow-x: auto;
+  margin-bottom: t.$space-3;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+
+  th,
+  td {
+    padding: t.$space-2 t.$space-3;
+    text-align: left;
+    border-bottom: 1px solid var(--color-border);
+    white-space: nowrap;
+  }
+
+  thead th {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+  }
+
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  tr.is-warmup {
+    color: var(--color-text-muted);
+    font-style: italic;
+  }
+
+  tr.is-flagged {
+    background: var(--color-warn-bg);
+  }
+
+  tr.is-selected {
+    background: var(--color-surface-alt);
+  }
+}
+
+.state-badge {
+  display: inline-block;
+  padding: 0.05rem t.$space-2;
+  border-radius: t.$radius-pill;
+  border: 1px solid currentColor;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+
+  &[data-state='running'],
+  &[data-state='queued'] {
+    color: var(--color-primary);
+  }
+
+  &[data-state='done'] {
+    color: var(--color-family-ssm);
+  }
+
+  &[data-state='failed'],
+  &[data-state='cancelled'] {
+    color: var(--color-danger);
+  }
+}

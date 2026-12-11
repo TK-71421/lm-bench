@@ -1,0 +1,127 @@
+{
+  "llama_cpp_build": "b12600",
+  "notes": "params_m is the nominal size from the model name. files maps quantization -> GGUF filename in the repo. Sizes are checked at download time against the Hugging Face API.",
+  "models": [
+    {
+      "id": "gpt2-124m",
+      "name": "GPT-2 124M",
+      "tier": "130M",
+      "family": "MHA",
+      "arch_notes": "Multi-head attention, learned absolute positions, 1024-token context limit",
+      "params_m": 124,
+      "chat": false,
+      "repo": "mradermacher/gpt2-GGUF",
+      "files": {
+        "F16": "gpt2.f16.gguf",
+        "Q8_0": "gpt2.Q8_0.gguf",
+        "Q4_K_M": "gpt2.Q4_K_M.gguf"
+      }
+    },
+    {
+      "id": "smollm2-135m",
+      "name": "SmolLM2-135M-Instruct",
+      "tier": "130M",
+      "family": "GQA",
+      "arch_notes": "Grouped-query attention, RoPE",
+      "params_m": 135,
+      "chat": true,
+      "repo": "bartowski/SmolLM2-135M-Instruct-GGUF",
+      "files": {
+        "F16": "SmolLM2-135M-Instruct-f16.gguf",
+        "Q8_0": "SmolLM2-135M-Instruct-Q8_0.gguf",
+        "Q4_K_M": "SmolLM2-135M-Instruct-Q4_K_M.gguf"
+      }
+    },
+    {
+      "id": "mamba-130m",
+      "name": "Mamba-130M",
+      "tier": "130M",
+      "family": "SSM",
+      "arch_notes": "Selective state-space model (Mamba-1), no KV cache",
+      "params_m": 130,
+      "chat": false,
+      "repo": "mradermacher/mamba-130m-hf-GGUF",
+      "files": {
+        "F16": "mamba-130m-hf.f16.gguf",
+        "Q8_0": "mamba-130m-hf.Q8_0.gguf",
+        "Q4_K_M": "mamba-130m-hf.Q4_K_M.gguf"
+      },
+      "local_quants": {
+        "Q8_0": "F16"
+      },
+      "quant_notes": "Published Q8_0 files (QuantFactory, mradermacher; 2024) fail to load in current llama.cpp: ssm_dt has 48 columns, not a multiple of the Q8_0 block size (32). Q8_0 is made locally from F16 with llama-quantize, which keeps ssm_dt in F16."
+    },
+    {
+      "id": "smollm2-360m",
+      "name": "SmolLM2-360M-Instruct",
+      "tier": "350M",
+      "family": "GQA",
+      "arch_notes": "Grouped-query attention, RoPE",
+      "params_m": 360,
+      "chat": true,
+      "repo": "bartowski/SmolLM2-360M-Instruct-GGUF",
+      "files": {
+        "Q8_0": "SmolLM2-360M-Instruct-Q8_0.gguf",
+        "Q4_K_M": "SmolLM2-360M-Instruct-Q4_K_M.gguf"
+      }
+    },
+    {
+      "id": "mamba-370m",
+      "name": "Mamba-370M",
+      "tier": "350M",
+      "family": "SSM",
+      "arch_notes": "Selective state-space model (Mamba-1), no KV cache",
+      "params_m": 370,
+      "chat": false,
+      "repo": "mradermacher/mamba-370m-hf-GGUF",
+      "files": {
+        "Q8_0": "mamba-370m-hf.Q8_0.gguf",
+        "Q4_K_M": "mamba-370m-hf.Q4_K_M.gguf"
+      }
+    },
+    {
+      "id": "lfm2.5-350m",
+      "name": "LFM2.5-350M",
+      "tier": "350M",
+      "family": "Hybrid",
+      "arch_notes": "Short convolutions + attention hybrid",
+      "params_m": 350,
+      "chat": true,
+      "repo": "LiquidAI/LFM2.5-350M-GGUF",
+      "files": {
+        "Q8_0": "LFM2.5-350M-Q8_0.gguf",
+        "Q4_K_M": "LFM2.5-350M-Q4_K_M.gguf",
+        "Q4_0": "LFM2.5-350M-Q4_0.gguf",
+        "QAD-Q4_0": "LFM2.5-350M-QAD-Q4_0.gguf"
+      }
+    },
+    {
+      "id": "granite-4.0-h-350m",
+      "name": "Granite-4.0-H-350M",
+      "tier": "350M",
+      "family": "Hybrid",
+      "arch_notes": "Mamba-2 + attention hybrid",
+      "params_m": 350,
+      "chat": true,
+      "repo": "ibm-granite/granite-4.0-h-350m-GGUF",
+      "files": {
+        "Q8_0": "granite-4.0-h-350m-Q8_0.gguf",
+        "Q4_K_M": "granite-4.0-h-350m-Q4_K_M.gguf"
+      }
+    },
+    {
+      "id": "qwen2.5-0.5b",
+      "name": "Qwen2.5-0.5B-Instruct",
+      "tier": "0.5B",
+      "family": "GQA",
+      "arch_notes": "Grouped-query attention, RoPE, 151k-token vocabulary",
+      "params_m": 494,
+      "chat": true,
+      "repo": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "files": {
+        "Q8_0": "qwen2.5-0.5b-instruct-q8_0.gguf",
+        "Q4_K_M": "qwen2.5-0.5b-instruct-q4_k_m.gguf"
+      }
+    }
+  ]
+}

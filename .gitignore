@@ -1,0 +1,23 @@
+# Model weights (downloaded on the instance, never committed)
+*.gguf
+*.gguf.part
+models/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+dist/
+
+# Secrets / local config
+.env
+*.pem
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,5 @@
+dist
+node_modules
+package-lock.json
+# Prettier would rewrite <meta ...> as <meta ... />; the HTML validator prefers no slash.
+index.html

@@ -1,0 +1,108 @@
+@use '../styles/tokens' as t;
+@use '../styles/mixins' as m;
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: t.$space-3 t.$space-5;
+
+  p {
+    margin-left: auto;
+  }
+}
+
+// One chart per row on phones, two side by side on large screens.
+.grid {
+  display: grid;
+  gap: t.$space-4;
+  grid-template-columns: minmax(0, 1fr);
+
+  @include m.respond(lg) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.figure {
+  margin: 0;
+
+  figcaption {
+    margin-bottom: t.$space-3;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+
+    strong {
+      color: var(--color-text);
+    }
+  }
+
+  details {
+    margin-top: t.$space-3;
+    font-size: 0.875rem;
+  }
+
+  summary {
+    cursor: pointer;
+    color: var(--color-primary);
+  }
+}
+
+// Recharts draws text and grid lines in fixed greys; tie them to the theme instead.
+.chart {
+  :global {
+    .recharts-cartesian-axis-tick-value,
+    .recharts-legend-item-text {
+      fill: var(--color-text-muted);
+    }
+
+    .recharts-cartesian-grid line {
+      stroke: var(--color-border);
+    }
+
+    .recharts-default-tooltip {
+      background: var(--color-surface) !important;
+      border-color: var(--color-border) !important;
+    }
+  }
+}
+
+.sectionTitle {
+  margin: t.$space-6 0 t.$space-2;
+}
+
+// The setting explorer spans both columns: it has the most to show.
+.wide {
+  @include m.respond(lg) {
+    grid-column: 1 / -1;
+  }
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: t.$space-3 t.$space-5;
+  margin-bottom: t.$space-3;
+}
+
+.familyLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: t.$space-2 t.$space-4;
+  margin: 0 0 t.$space-2;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: t.$space-2;
+  }
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+}

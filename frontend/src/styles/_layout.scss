@@ -1,0 +1,167 @@
+@use 'tokens' as t;
+@use 'mixins' as m;
+
+// App shell: a sticky header (brand + nav) above the page content.
+//
+// Narrow screens: the nav is hidden behind a "Menu" button and slides open.
+// Wide screens (md and up): the button disappears and the links sit in a row.
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.app-header__inner {
+  max-width: t.$content-max;
+  margin: 0 auto;
+  padding: 0 t.$space-4;
+  min-height: t.$header-height;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: t.$space-4;
+}
+
+.app-brand {
+  font-weight: 700;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.nav-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: t.$space-2;
+  padding: t.$space-2 t.$space-3;
+  border: 1px solid var(--color-border);
+  border-radius: t.$radius-md;
+  background: var(--color-surface-alt);
+  cursor: pointer;
+
+  @include m.respond(md) {
+    display: none;
+  }
+}
+
+// Three-bar icon drawn with CSS; it turns into an X while the menu is open.
+.nav-toggle__icon {
+  position: relative;
+  width: 1.1rem;
+  height: 2px;
+  background: currentColor;
+  transition: background-color t.$transition-fast;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: currentColor;
+    transition: transform t.$transition-med;
+  }
+
+  &::before {
+    transform: translateY(-6px);
+  }
+
+  &::after {
+    transform: translateY(6px);
+  }
+
+  [aria-expanded='true'] > & {
+    background: transparent;
+
+    &::before {
+      transform: rotate(45deg);
+    }
+
+    &::after {
+      transform: rotate(-45deg);
+    }
+  }
+}
+
+.app-nav {
+  // Mobile: a full-width row under the brand. Collapsing a grid row from 1fr to 0fr
+  // lets the height animate without knowing it in advance.
+  flex-basis: 100%;
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden; // keeps hidden links out of the Tab order
+  transition:
+    grid-template-rows t.$transition-med,
+    visibility t.$transition-med;
+
+  &.is-open {
+    grid-template-rows: 1fr;
+    visibility: visible;
+  }
+
+  @include m.respond(md) {
+    flex-basis: auto;
+    grid-template-rows: 1fr;
+    visibility: visible;
+  }
+}
+
+.app-nav__list {
+  overflow: hidden; // needed for the 0fr -> 1fr animation
+  min-height: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+
+  .is-open > & {
+    padding-bottom: t.$space-3;
+  }
+
+  @include m.respond(md) {
+    flex-direction: row;
+    gap: t.$space-2;
+
+    .is-open > & {
+      padding-bottom: 0;
+    }
+  }
+}
+
+.app-nav__link {
+  display: block;
+  padding: t.$space-2 t.$space-3;
+  border-radius: t.$radius-md;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  transition:
+    background-color t.$transition-fast,
+    color t.$transition-fast;
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-surface-alt);
+  }
+
+  // NavLink adds class="active" (and aria-current="page") to the current route's link.
+  &.active {
+    color: var(--color-primary);
+    font-weight: 600;
+    background: var(--color-surface-alt);
+  }
+}
+
+.app-main {
+  max-width: t.$content-max;
+  margin: 0 auto;
+  padding: t.$space-5 t.$space-4 t.$space-7;
+
+  @include m.respond(md) {
+    padding-top: t.$space-6;
+  }
+}

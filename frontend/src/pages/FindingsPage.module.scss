@@ -1,0 +1,122 @@
+@use '../styles/tokens' as t;
+@use '../styles/mixins' as m;
+
+.question {
+  font-weight: 600;
+  margin-bottom: t.$space-2;
+}
+
+.mechanism {
+  max-width: 60rem;
+  color: var(--color-text-muted);
+  margin-bottom: t.$space-4;
+}
+
+// Prediction and measurement: stacked on phones, side by side on wide screens.
+.compare {
+  display: grid;
+  gap: t.$space-4;
+  grid-template-columns: 1fr;
+  margin-bottom: t.$space-4;
+
+  @include m.respond(lg) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+.card {
+  min-width: 0;
+  padding: t.$space-3 t.$space-4;
+  border: 1px solid var(--color-border);
+  border-radius: t.$radius-md;
+  background: var(--color-surface-alt);
+
+  > h3 {
+    margin-bottom: t.$space-2;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+  }
+}
+
+.quote {
+  margin: 0;
+  padding-left: t.$space-3;
+  border-left: 3px solid var(--color-primary);
+}
+
+.caption {
+  @include m.visually-hidden;
+}
+
+.note {
+  max-width: 60rem;
+  margin-bottom: t.$space-4;
+  font-size: 0.9375rem;
+}
+
+.subhead {
+  margin: t.$space-5 0 t.$space-3;
+  font-size: 1rem;
+}
+
+.observation + .observation {
+  margin-top: t.$space-5;
+  padding-top: t.$space-4;
+  border-top: 1px solid var(--color-border);
+}
+
+.observation > h3 {
+  margin-bottom: t.$space-3;
+  font-size: 1rem;
+}
+
+.facts {
+  display: grid;
+  gap: t.$space-2;
+  margin: 0;
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: t.$space-3;
+    border-bottom: 1px solid var(--color-border);
+    padding-bottom: t.$space-1;
+  }
+
+  dt {
+    color: var(--color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.learned {
+  padding: t.$space-3 t.$space-4;
+  border: 1px dashed var(--color-border);
+  border-radius: t.$radius-md;
+
+  > h3 {
+    margin-bottom: t.$space-2;
+    font-size: 0.875rem;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.good {
+  color: var(--color-family-ssm);
+  font-weight: 600;
+}
+
+.off {
+  color: var(--color-family-hybrid);
+  font-weight: 600;
+}

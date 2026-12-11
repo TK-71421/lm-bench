@@ -1,0 +1,23 @@
+@use '../styles/tokens' as t;
+
+.progress {
+  display: grid;
+  gap: t.$space-2;
+  margin-bottom: t.$space-4;
+
+  progress {
+    width: 100%;
+    height: 0.75rem;
+    accent-color: var(--color-primary);
+  }
+
+  label {
+    font-weight: 600;
+    font-size: 0.875rem;
+  }
+}
+
+.subhead {
+  margin: t.$space-4 0 t.$space-2;
+  font-size: 1rem;
+}

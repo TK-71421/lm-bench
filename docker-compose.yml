@@ -1,0 +1,12 @@
+# Local MongoDB for the backend. Start with:  docker compose up -d
+# Bound to 127.0.0.1 so it is not reachable from other machines on the network.
+services:
+  mongo:
+    image: mongo:8.0
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+volumes:
+  mongo-data:

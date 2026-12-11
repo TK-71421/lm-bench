@@ -1,0 +1,4 @@
+# Scripts run on Linux (EC2); CRLF line endings would break them.
+*.sh text eol=lf
+*.py text eol=lf
+config/*.txt text eol=lf

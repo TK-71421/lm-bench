@@ -1,0 +1,20 @@
+cse5306 performance eval ideas
+
+- need 2 experiments (reuse the creative project idea)
+
+exp 1:
+
+- run the LLMS on different hardware & compare (different AWS instance types via apache web server)
+
+- or on different hardware (my local laptop vs google collab vs ec2 instance)
+
+
+exp 2:
+
+- see how quantization compares across models based on known differing bench marks
+
+- eg my own attention layer vs someting off the shelf (see power consumption of each difference running on my local)
+
+- idea to answer: how much metrics improvements can we c
+
+- ^^ evaluate trade offs by usecase, etc

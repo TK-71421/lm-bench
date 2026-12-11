@@ -1,0 +1,4 @@
+# Pinned so the instance and local test environments match. Requires Python >= 3.11.
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0

@@ -1,0 +1,2 @@
+file	seconds	steal_pct	major_faults	swap_used_mb	status
+SmolLM2-135M-Instruct-Q4_K_M.gguf	14	0.0	186	36	ok

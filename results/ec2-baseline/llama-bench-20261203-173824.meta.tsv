@@ -1,0 +1,4 @@
+file	seconds	steal_pct	major_faults	swap_used_mb	status
+mamba-130m-hf.Q4_K_M.gguf	34	0.0	23	48	ok
+mamba-130m-hf.Q8_0.gguf	44	0.3	174	48	ok
+mamba-130m-hf.f16.gguf	50	0.0	44	48	ok
