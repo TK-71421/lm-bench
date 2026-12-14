@@ -60,7 +60,10 @@ async def health():
     except Exception as e:  # noqa: BLE001 - health check reports any failure
         out["mongo"] = f"error: {e}"
     try:
-        out["worker"] = await worker_client.get_worker().health()
+        worker = worker_client.get_worker()
+        out["worker"] = await worker.health()
+        # Which machine the tunnel reaches: {instance_type, cpu_model, ...}, or None for an old worker.
+        out["host"] = (await worker.system()).get("host")
     except (WorkerUnavailable, WorkerError) as e:
         out["worker"] = f"unreachable: {e}"
     return out

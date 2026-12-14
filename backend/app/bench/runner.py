@@ -17,7 +17,7 @@ import asyncio
 import logging
 
 from ..worker_client import WorkerClient, WorkerError, WorkerUnavailable
-from . import prompts
+from . import pricing, prompts
 from .events import RunBroker
 from .stats import sample_flags, summarize, text_bytes_per_s
 from .store import RunStore
@@ -92,6 +92,14 @@ def _status(run_id: str, state: str, done: int, total: int, current: str | None 
     return {"run_id": run_id, "state": state, "done": done, "total": total, "current": current}
 
 
+async def _host(worker: WorkerClient) -> dict:
+    """The hardware this run measures, as the worker reports it in GET /system:
+    {instance_type, region, cpu_model, arch, vcpus, threads_per_core}.
+    An older worker without host tagging gives {}: the run still works, but has no price."""
+    info = await worker.system()
+    return info.get("host") or {}
+
+
 async def _generate_once(worker: WorkerClient, prompt: str, n_predict: int) -> dict:
     async for event, data in worker.generate(prompt, n_predict=n_predict, **GENERATION):
         if event == "result":
@@ -114,6 +122,8 @@ async def _execute(
     try:
         async with worker_lock():
             await store.run_started(run_id, total)
+            host = await _host(worker)
+            price = pricing.price_per_hour(host.get("instance_type"))
             broker.publish(run_id, "status", _status(run_id, "running", 0, total))
             loaded_key, load = None, {}
             for cfg in configs:
@@ -141,8 +151,9 @@ async def _execute(
                     )
                     if not warmup:
                         samples.append(metrics)
-                summary = summarize(samples)
+                summary = summarize(samples, price)
                 summary["load"] = load
+                summary["host"] = host
                 await store.config_finished(run_id, cfg, samples, summary)
                 done += 1
                 broker.publish(

@@ -51,3 +51,7 @@ class GenerateRequest(BaseModel):
 
 class TokenizeRequest(BaseModel):
     text: str = Field(min_length=1, max_length=200_000)
+
+
+class MonitorStart(BaseModel):
+    label: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$", max_length=64, examples=["t3.micro-exp1"])

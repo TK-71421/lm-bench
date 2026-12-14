@@ -152,7 +152,11 @@ def test_r6_results_summary(client, fake_worker):
     assert row["ttft_ms_p95"] == 50.0
     assert row["text_bytes_s"] == 400.0
     assert row["usd_per_1m_tokens"] > 0 and row["flagged"] is False
+    assert row["instance_type"] == "t3.micro" and row["price_per_hour"] == 0.0104
+    assert row["cpu_user_pct"] == 95.0
     assert set(row) >= {"run_id", "label", "config", "ttft_ms", "peak_rss_mb", "usd_per_1m_bytes"}
 
     assert [r["model_id"] for r in client.get("/api/results/summary?family=SSM").json()] == ["mamba-130m"]
     assert [r["model_id"] for r in client.get("/api/results/summary?exclude_flagged=true").json()] == ["smollm2-135m"]
+    assert len(client.get("/api/results/summary?instance_type=t3.micro").json()) == 2
+    assert client.get("/api/results/summary?instance_type=m7i-flex.large").json() == []

@@ -1,0 +1,462 @@
+Small Language Model Serving on EC2
+
+            CSE 5306 Performance Evaluation
+
+Tengis Kelley (TK-71421) • CSE 5306, Fall 2026
+                      December 14, 2026
+
+1 The Application and the Server Under Test
+
+The application is the LLM Architecture Benchmark Lab, my CSE 3300 creative project: a React +
+FastAPI + MongoDB web app that runs small language models on EC2 and records how fast they
+answer. The server being evaluated is llama-server from llama.cpp (pinned build b12600), an HTTP
+server whose “requests” are text generations. A small FastAPI worker on the same instance starts
+llama-server, sends it requests and measures each one on the instance itself, so network latency to my
+laptop is never part of a measurement. The laptop runs the backend, MongoDB and the load generator
+(tools/collect_sweeps.py) and reaches the worker only through an SSH tunnel (Figure 1).
+
+The load generator plays the role that ab (ApacheBench, the Apache HTTP server benchmarking tool)
+plays for a web server: it sends a fixed set of requests to the server for every configuration and records
+throughput and latency. The difference is that one “request” here is 128 generated tokens, which takes
+seconds, not milliseconds.
+
+                         Laptop
+
+Load generator
+
+collect_sweeps.py
+
+                                     EC2 instance under test
+
+FastAPI backend       SSH tunnel  Worker (FastAPI)       llama-server
+
+ runner, stats, cost              timing, /proc, vmstat    b12600, 1 slot
+
+MongoDB                                                  GGUF model files
+
+   results                                                       EBS gp3
+
+Figure 1: Test setup. Every timing is taken on the instance; the tunnel only carries results.
+
+                                  1
+2 Metrics
+
+Metric                Definition (all measured on the instance)
+Decode speed (tok/s)
+                      Generated tokens ÷ generation time, from llama-server’s own timings. The through-
+Time to first token   put metric, like requests/s in ab. Reported as the median of 5 runs.
+(TTFT)                Time from sending the request to the first streamed token; mostly the time to read
+                      the prompt (prefill). The latency metric, like time per request; reported at the 95th
+Perplexity            percentile (the slow tail).
+                      How surprised the model is by a fixed public-domain text (lower is better). Measures
+Cost per 1M tokens    what quantization costs in output quality.
+                      On-demand price per hour ÷ (decode tok/s × 3600) ×106. Derived from decode speed,
+CPU, memory, disk     so it is shown as a supporting graph.
+                      Per run: user/system/iowait/steal % from /proc/stat, major page faults, peak resident
+                      memory. Per second during each sweep: vmstat (disk reads bi, swap, free memory).
+
+3 Experimental Setup
+
+Hosts. Both instances ran in us-east-2 with the same llama.cpp release binary, the same model
+files and the same worker code. Each has 2 vCPUs, which the CPU topology (lscpu) shows are two
+hyper-threads of one physical core on both machines.
+
+Instance        CPU (reported by worker)  Generation             Memory  RAM    $/hour  CPU credits
+
+t3.micro        Xeon Platinum 8175M       Skylake, 2017          DDR4    1 GiB  0.0104  yes (burstable)
+m7i-flex.large  Xeon Platinum 8488C       Sapphire Rapids, 2023  DDR5    8 GiB  0.0958  no
+
+The m7i-flex.large costs 9.2× the t3.micro per hour; one of the questions posed in this analysis is to
+determine whether “a 10× instance is worth it?” Prices are on-demand Linux list prices, used only to
+impute cost; the free plan paid from credits.
+
+Models. Five models of about the same size with different architectures, so a speed difference
+reflects the architecture: SmolLM2-360M (grouped-query attention, GQA), Qwen2.5-0.5B (GQA, large
+vocabulary), Mamba-370M (state-space model, no attention), and two hybrids, LFM2.5-350M (short
+convolutions + attention) and Granite-4.0-H-350M (Mamba-2 + attention).
+
+Load and procedure (both experiments). For every configuration: 1 warmup request, then 5
+timed requests. The warmup is discarded: the first request after a model loads pays one-time costs (the
+model’s weights are read from disk into memory on first use, and buffers and CPU caches are filled), so
+timing it would measure start-up rather than steady-state serving. Each request generates exactly 128
+tokens at temperature 0 with a fixed seed. Context 2048, f16 KV cache, 2 threads unless stated. Two
+prompts from a fixed text: short (≈64 tokens) and long (≈512 tokens). On the t3.micro, the other
+web apps on the instance were paused during runs (“bench mode”) in order to maximize the memory
+(RAM) available to the running language model. A sample is flagged if CPU steal exceeded 5% (credit
+throttling), more than 100 pages were read back from disk, or swap grew. Of 77 configurations, only
+3 were flagged, all on the t3.micro: two with 1 disturbed sample of 5 (medians unaffected), and the
+capacity-cliff run, where paging is the point of the test.
+
+Experiment 1: the same models on different instance types. All five models at the published
+Q4_K_M quantization on both instances: short and long prompt (decode speed and TTFT), plus 1
+vs. 2 threads. A sixth model, Qwen2.5-1.5B (1.1 GB file), tests what happens when the model does not
+fit in RAM (the capacity cliff ).
+
+Experiment 2: quantization level. Seven levels from 16 down to ≈3.9 bits per weight (F16, Q8_0,
+
+                                          2
+Q6_K, Q5_K_M, Q4_K_M, Q4_0, Q3_K_M) for all five models: 35 files, all made by me from
+each model’s F16 file with the same llama-quantize build, so the only difference between files is the
+quantization. Run on the m7i-flex.large, since F16 files need up to 2 GB of RAM. Speed was measured
+with the long prompt. Perplexity used llama-perplexity on 24 chunks of 512 tokens of Pride and
+Prejudice. LFM2.5 is left out of the perplexity results because its values were implausible already in
+the creative project (its F16 file scores near 1000, against 11–26 for the others). Mamba was scored
+one chunk at a time, because batching chunks crashes llama-perplexity on Mamba-1 in this build;
+this does not change the value.
+
+4 Experiment 1 Results: Instance Type
+
+                                                             t3.micro ($0.0104/h) m7i-flex.large ($0.0958/h)
+
+decode speed (tok/s)       40                                    38.74               35.4
+                                                             35.8              29.45
+                                                      32.19
+                                                                                                     30.34                                           24.75
+                                                 20.79                                           22.2                                           17.28
+
+                           20
+
+                           0                                 LFM2.5-350M       Granite-4.0-H     Mamba-370M                                     Qwen2.5-0.5B
+                                    SmolLM2-360M
+
+                           Figure 2: Decode speed (median), Q4_K_M, short prompt, 2 threads.
+
+TTFT, 95th percentile (s)                                                      t3.micro m7i-flex.large
+
+                                                                                                                                           8.3
+
+                           8                                         2.8              3.2                     4.7                                      6.4
+                                                                          1.2               1.7                                                              3.7
+                                                6.7                                              Mamba-370M
+                                                             LFM2.5-350M       Granite-4.0-H                                                    Qwen2.5-0.5B
+                           6
+
+                                                      3.9
+
+                           4
+
+                           2
+
+                           0
+                                    SmolLM2-360M
+
+                        Figure 3: Time to first token (p95), long prompt (≈512 tokens).
+
+Decode speed (Figure 2). The m7i-flex.large decodes only 1.08–1.55× faster than the t3.micro:
+1.55× for SmolLM2, 1.43× for Qwen2.5, 1.37× for Mamba, 1.20× for Granite and just 1.08× for
+LFM2.5. A machine that costs 9.2× as much is nowhere near 9.2× as fast, because it has the same
+number of vCPUs (one hyper-threaded core) and generating each token is limited by how fast that core
+can stream the weights and unpack them (Section 7). The ranking of the architectures is the same on
+both machines: the hybrids (LFM2.5, Granite) are fastest and Qwen2.5, the largest file, is slowest.
+
+Latency (Figure 3). TTFT improves more than decode: 1.70–2.35× faster for the long prompt
+(SmolLM2 6.7 s → 3.9 s; LFM2.5 2.8 s → 1.2 s). Reading a prompt processes all of its tokens in large
+batches, so it is limited by arithmetic, and the newer core does much more arithmetic per clock (it has
+AVX-512 with int8 and BF16 instructions and AMX matrix units, which the llama.cpp build detected).
+
+                                                                               3
+Generating tokens one by one benefits much less. Mamba has the slowest prompt reading on both
+machines (8.3 s and 4.7 s), because its state-space scan processes the prompt token by token instead of
+as one large matrix multiply.
+
+$ per 1M generated tokens                                                         t3.micro m7i-flex.large
+
+                                                                                                                                              1.08
+
+                           1                                                                                            0.88
+
+                                                     0.83
+
+                                                                       0.69                  0.75
+
+                           0.5
+
+                                               0.14               0.08                           0.1             0.13                    0.17
+
+                           0                               LFM2.5-350M                    Granite-4.0-H    Mamba-370M              Qwen2.5-0.5B
+                                    SmolLM2-360M
+
+                                Figure 4: Imputed cost per 1M tokens at full speed (derived from Figure 2).
+
+Cost (Figure 4). At full speed, a token costs 5.9–8.5× more on the m7i-flex.large ($0.69–1.07 per
+1M tokens against $0.08–0.17). That comparison flatters the t3.micro, though: it can only run at full
+speed while it has CPU credits. It earns 12 credits per hour, and both vCPUs at full load spend about
+120 per hour, so it can sustain only 12/120 = 10% of full speed, and a full balance (288 credits) lasts
+about 288/(120 − 12) ≈ 2.7 hours. For a job that runs around the clock, the t3.micro’s effective cost
+per token is roughly 10× the full-speed figure: about $1.39 per 1M tokens for SmolLM2 and $0.81 for
+LFM2.5, which is more than the m7i-flex.large ($0.83 and $0.69), which has no credits.
+
+speedup, 1 → 2 threads                                                            t3.micro m7i-flex.large
+
+                           1.3
+
+                           1.2  1.18                                   1.23                  1.191.18                   1.17                  1.171.18
+                                                                            1.16                                              1.1
+
+                                1.14
+
+                           1.1
+
+                           1                               LFM2.5-350M                    Granite-4.0-H    Mamba-370M              Qwen2.5-0.5B
+                                    SmolLM2-360M
+
+                                Figure 5: Decode speedup from a second thread (hyper-thread of the same core).
+
+Threads (Figure 5). A second thread helps only 1.14–1.23× on the t3.micro and 1.10–1.18× on
+the m7i-flex.large, far from 2×. llama.cpp splits each matrix multiply between the threads, but both
+vCPUs are hyper-threads of one core: they share its execution units and its path to memory, which
+is what decode waits on. On the newer core the second thread helps slightly less, because its faster
+arithmetic leaves a larger share of each token’s time waiting on memory, which a second thread cannot
+speed up.
+
+Capacity cliff (Qwen2.5-1.5B, 1.1 GB file).
+
+Host                                                          Decode   TTFT (short)       CPU user       CPU iowait     Disk reads (bi)       Major faults
+
+t3.micro (1 GiB)                                           0.34 tok/s              4.7 s        9.6%            79.6%           127 MB/s              37,635
+m7i-flex.large (8 GiB)                                     9.31 tok/s              1.0 s       99.5%              0.0%                     –                 0
+
+On the t3.micro the model does not fit in RAM, so every token has to read part of the weights back
+from the EBS disk. Decode collapses to 0.34 tok/s, 28× slower than on the m7i-flex.large and 51×
+
+                                                                                          4
+slower than Qwen2.5-0.5B on the same t3.micro (17.3 tok/s). The CPU is idle waiting for the disk 80%
+of the time, and vmstat shows the disk reading at 127 MB/s, the gp3 volume’s baseline throughput
+limit (125 MB/s). Dividing the read rate by the decode rate gives about 390 MB read from disk per
+generated token.
+
+5 Experiment 2 Results: Quantization Level
+
+                                                       SmolLM2-360M      LFM2.5-350M    Granite-4.0-H
+                                                        Mamba-370M       Qwen2.5-0.5B
+
+decode speed (tok/s)         40
+
+                             20
+
+                             0
+
+                                   Q3_K_M  Q4_Q04_K_M  Q5_K_M  Q6_K      Q8_0                                       F16
+
+                                                       quantization level (bits per weight, log scale)
+
+                                   Figure 6: Decode speed by quantization level (m7i-flex.large, long prompt).
+
+                                                       SmolLM2-360M      Granite-4.0-H  Mamba-370M
+                                                        Qwen2.5-0.5B
+
+perplexity ÷ F16 perplexity  2.50
+                             2.00
+
+                             1.50
+
+                             1.25
+
+                             1.10
+                             1.00
+
+                                   Q3_K_M  Q4_Q04_K_M Q5_K_M   Q6_K      Q8_0                                       F16
+
+                                                       quantization level (bits per weight, log scale)
+
+                                   Figure 7: Quality loss by quantization level (lower is better; 1.00 = no loss).
+
+Speed (Figure 6). Fewer bits is faster overall, but not in a straight line. Going from F16 to Q8_0
+roughly doubles decode speed for every model (10–15 → 22–31 tok/s): F16 reads twice the bytes per
+token and needs no unpacking, so it runs at the memory limit (Qwen2.5’s 1.27 GB F16 file moves
+
+                                                                      5
+1.27 × 10.3 ≈ 13 GB/s). Below 8 bits the curve flattens: Q6_K and Q5_K_M are no faster than Q8_0
+despite being 25–35% smaller, because their weights take more arithmetic to unpack. Q4_0 is the
+fastest level for every model (30–45 tok/s), faster than both Q4_K_M and the smaller Q3_K_M,
+because its format is the simplest to unpack. The fastest level is therefore not the smallest one but the
+one with the best balance of bytes to read and arithmetic to unpack.
+
+Quality (Figure 7). Q8_0 is free: at most 0.4% worse than F16, except Mamba (2.0%). Below that,
+the architectures split sharply. The two transformers degrade gently: at Q4_K_M, SmolLM2 is 3.6%
+and Qwen2.5 2.6% worse than F16. Granite (hybrid with Mamba-2 layers) loses 15% at Q4_K_M
+and 96% at Q3_K_M, and pure Mamba already loses 15% at Q6_K, 31% at Q4_K_M and 167% at
+Q3_K_M. The state-space layers, whose recurrent parameters feed back into every future token, are
+far more sensitive to rounding than attention layers. Q4_0, the fastest format, is also the least accurate
+4-bit format: for SmolLM2 and Qwen2.5 it is worse than even Q3_K_M (14.6% vs. 12.1%, and 12.0%
+vs. 7.0%), because it has one scale per block and no finer sub-block scales. The “knee” where quality
+starts falling fast is therefore below Q4_K_M for the transformers, around Q5_K_M–Q4_K_M for
+Granite, and already at Q6_K for Mamba. Perplexity’s error estimate is about ±3%, so differences of
+a few percent (SmolLM2 and Qwen2.5 down to Q5_K_M) are within noise; the large losses are not.
+
+                                    SmolLM2-360M                LFM2.5-350M   Granite-4.0-H
+                                     Mamba-370M                 Qwen2.5-0.5B
+
+prefill speed (tok/s)  400
+
+                       300
+
+                       200
+
+                       100
+
+                       0
+
+                            Q3_K_M  Q4_Q04_K_M Q5_K_M  Q6_K     Q8_0                         F16
+
+                                    quantization level (bits per weight, log scale)
+
+         Figure 8: (Supporting) Prompt-processing speed by quantization level (m7i-flex.large).
+
+Prompt processing (Figure 8). Prefill depends on the format even more than decode does. For the
+two transformers, Q8_0 and Q4_0 read prompts at 255–270 tok/s, but Q4_K_M only at about 115
+and Q5_K_M at 55–60 tok/s. That pattern is consistent with llama.cpp having especially fast int8
+paths for the simple Q8_0 and Q4_0 formats on this CPU (the build reported AMX and AVX-512
+VNNI support); I did not verify which code path each file used. Mamba’s prefill stays at 90–103 tok/s
+at every quantized level (66 at F16), because its sequential scan, not matrix arithmetic, sets the pace.
+
+6 Interpretation by Architecture: Expected vs. Observed
+
+Before the runs I wrote down what each architecture should do, based on how it generates text and on
+the creative project’s measurements on the t3.micro. Each expectation below is checked against the
+results.
+
+• Hybrids decode fastest. Verdict: met, but the gap narrows on the faster CPU.
+
+                                                             6
+    – Reason: LFM2.5 has attention in only 6 of its 16 layers (short convolutions in the rest), and
+       Granite in 4 of 32 (Mamba-2 in the rest), so each token does less work.
+
+    – Observed: LFM2.5 is fastest and Granite second on both hosts. LFM2.5 is 1.72× as fast as
+       SmolLM2 on the t3.micro (the creative project measured 1.7×), but only 1.20× on the m7i-
+       flex.large.
+
+• Qwen2.5-0.5B decodes slowest. Verdict: met.
+    – Reason: it is the largest file (494M parameters), and its 151k-token vocabulary makes the output
+       layer about 27% of all weights, all of which are read for every token.
+    – Observed: slowest on both hosts (17.3 and 24.8 tok/s).
+
+• Mamba has the slowest prompt processing. Verdict: met.
+    – Reason: its selective scan updates the state token by token, while attention processes the whole
+       prompt as one large matrix multiply.
+    – Observed: the longest TTFT on both hosts (8.3 s and 4.7 s), and its prefill stays near 100 tok/s at
+       every quantized level.
+
+• A newer CPU speeds up every model by a similar factor. Verdict: not met.
+    – Reason: all five models run on the same hardware and the same software.
+    – Observed: speedups range from 1.08× to 1.55×, and the two fastest models on the t3.micro
+       (LFM2.5 and Granite) gained the least.
+
+• A second thread helps least where the work is sequential. Verdict: partly met.
+    – Reason: Mamba’s scan cannot be split between threads as easily as a matrix multiply.
+    – Observed: Mamba gains the least on the m7i-flex.large (1.10×), but not on the t3.micro (1.17×).
+
+• Attention models tolerate 4-bit weights; state-space layers do not. Verdict: met, and
+   Mamba is more fragile than expected.
+
+    – Reason: a rounding error in a state-space layer’s recurrent state is carried into every later token.
+    – Observed: at Q4_K_M, perplexity rises 3.6% for SmolLM2, 2.6% for Qwen2.5, 15% for Granite
+
+       and 31% for Mamba. Mamba already loses 15% at Q6_K.
+
+• Fewer bits per weight means faster decode. Verdict: not met.
+    – Reason: less data is read for every token.
+    – Observed: Q6_K and Q5_K_M are no faster than Q8_0, and Q4_0 beats the smaller Q3_K_M
+       for every model.
+
+• A model larger than RAM becomes disk-bound. Verdict: met, and the arithmetic matches.
+    – Reason: weights that do not fit must be read back from the EBS disk for every token.
+    – Observed: 0.34 tok/s with 80% iowait, and about 390 MB read from disk per token. That matches
+       the part of the 1,117 MB file that did not stay in memory (peak resident memory 739 MB;
+       1117 − 739 = 378 MB).
+
+Why the hybrids’ lead narrows on the faster CPU. Multiplying file size by decode speed shows
+how fast each model streamed its weights. At Q4_K_M, every model reached about 7–9 GB/s on the
+m7i-flex.large (Qwen2.5, with its larger file, 12 GB/s). LFM2.5 already ran at 8.2 GB/s on the t3.micro,
+so it had the least room to improve (1.08×), while SmolLM2 and Mamba ran at only 5.2–5.6 GB/s
+there and gained 1.55× and 1.37×. In other words, the newer CPU mostly removed the arithmetic
+bottleneck of the slower models, and the cheaper-per-token architectures had less of that bottleneck to
+remove. The architecture advantage of the hybrids is therefore largest on the weakest hardware, which
+is where it matters most.
+
+                                                                  7
+Why fewer bits is not always faster. This is the clearest contradiction in the data, and the reason
+is the unpacking work in Section 7: K-quant formats store weights in nested blocks with their own
+scales, so below 8 bits the CPU’s arithmetic, not the amount of data read, sets the speed. The simple
+Q4_0 format reads few bytes and unpacks cheaply, which is why it is fastest for every architecture.
+Why Mamba is so sensitive to quantization. In an attention model a rounding error affects one
+layer’s output for one token. In a state-space model the same error enters the recurrent state, which
+is carried forward and updated at every later token, so small errors accumulate over the sequence.
+Granite, whose Mamba-2 layers are interleaved with attention layers, lands between the two, which
+fits this explanation. The creative project had already seen the same pattern on the published files
+(Mamba-130M lost 58% at Q4_K_M against 3.4% for SmolLM2-135M).
+
+7 Potential Bottlenecks
+
+Every claim below comes from the measurements, not from the specifications.
+
+1. Memory bandwidth of one core (decode). Generating a token reads every weight once.
+    Multiplying file size by decode speed gives how fast the weights actually streamed: the best files
+    reached about 12.5 GB/s on the t3.micro (Qwen2.5 Q8_0, creative-project baseline) and 13 GB/s
+    on the m7i-flex.large (Qwen2.5 F16). Despite DDR5, a 2-vCPU slice of the newer machine streams
+    weights barely faster, because one core can only keep so many memory requests in flight. This
+    ceiling is why the 9.2× price buys only 1.08–1.55× decode speed, and why F16 is the slowest level
+    everywhere.
+
+2. Arithmetic for unpacking and prompt processing. Most 4–6-bit files stream well below that
+    ceiling (Q4_K_M: 5–8.5 GB/s on the t3.micro), so they wait on the CPU unpacking weights, not
+    on memory. This is why Q6_K and Q5_K_M are no faster than Q8_0, why Q4_0 is fastest, and
+    why the newer core helps TTFT (1.7–2.35×) more than decode. During runs the CPU showed
+    ≈99% user time on both hosts; time spent stalled on memory also counts as user time, so this
+    confirms the CPU is the busy resource rather than which part of it.
+
+3. RAM capacity. Once a model does not fit in RAM, the bottleneck moves to the disk. The
+    1.1 GB model on the 1 GiB t3.micro ran at 0.34 tok/s with 80% iowait and the EBS volume at its
+    125 MB/s limit. Peak memory also rules out other configurations on the t3.micro: every F16 file
+    needs 1.3–2.0 GB.
+
+4. Hyper-threads. Both instances give 2 vCPUs on one physical core, so a second thread adds only
+    10–23%. Adding vCPUs on a 2-vCPU instance type does not double throughput.
+
+5. CPU credits (t3.micro only). The t3.micro can sustain only 10% of its full speed on earned
+    credits. One timed sample in Experiment 1 already showed CPU steal above 5% (throttling). For
+    continuous load, this, not raw speed, sets its real throughput and cost.
+
+6. Not bottlenecks. The SSH tunnel (all timing is on the instance) and network to Hugging Face
+    (models are downloaded once, before benchmarking).
+
+                                                                  8
+8 Recommendation
+
+Use case                  Recommended         Why
+                          t3.micro, a hybrid
+Personal or demo chat, a  model at Q4_K_M     17–36 tok/s is 3–6× faster than people read (≈5–6 tok/s);
+few hours a day           m7i-flex.large      cheapest per token while credits last ($0.08–0.17 per 1M).
+Continuous or batch                           No credits: at a sustained 10% of full speed the t3.micro
+workload (24/7)           m7i-flex.large      costs more per token ($0.81–1.39 vs. $0.69–0.83 per 1M).
+Long prompts or low                           TTFT for a 512-token prompt 1.7–2.35× lower (e.g. 6.7 s
+latency                   m7i-flex.large (or  → 3.9 s).
+Models above ≈600 MB      ≥2 GiB RAM)         On 1 GiB, Qwen2.5-1.5B is 28× slower (0.34 tok/s): unus-
+                                              able.
+
+Is the instance that costs about 10× more worth it? Not for the small models’ raw throughput:
+9.2× the price buys 1.08–1.55× the decode speed, so each token costs 5.9–8.5× more at full speed. It
+is worth it when the workload is continuous (the t3.micro’s credits make it the more expensive option
+there), when prompts are long (TTFT roughly halves), or when the model needs more than about
+600 MB of RAM, where the t3.micro falls off a cliff. Between those, a mid-size burstable type with
+2 GiB (t3.small, not measured here) is the natural next step to test.
+
+Quantization, per architecture. For the attention models (SmolLM2, Qwen2.5), use Q4_K_M:
+faster than Q8_0 on the m7i-flex.large and only ≈3% worse in perplexity. Q4_0 is the fastest format
+but costs 12–15% in quality. For Granite, use Q6_K or Q5_K_M (≤7% loss); Q4_K_M already
+costs 15%. For Mamba, use Q8_0: every K-quant costs 15% or more. Overall, the best deployment
+from these measurements is a hybrid model at the lowest level before its quality knee, on a t3.micro for
+light interactive use and on an m7i-flex.large once the load becomes continuous or the model outgrows
+1 GiB.
+
+Limitations. One instance of each type, measured once. Prices are on-demand list prices for us-east-2.
+Experiment 1 used published Q4_K_M files and Experiment 2 used files I quantized, so their Q4_K_M
+numbers are not directly comparable. Perplexity is per token, so it is compared only between levels of
+the same model.
+
+Data and code. All measurements are in results/perf/ (exported by tools/export_perf.py from
+MongoDB), with per-second vmstat logs in results/vmstat/ and perplexity in results/perplexity/m7i/.
+The figures are generated from those files by tools/build_report_data.py.
+
+                                              9
+

@@ -5,7 +5,7 @@ import asyncio
 
 import pytest
 
-from app.bench import runner
+from app.bench import pricing, runner
 from app.bench.events import RunBroker
 from app.bench.stats import percentile, sample_flags, summarize, usd_per_million
 from app.bench.sweep import SweepSpec, expand_sweep
@@ -32,8 +32,17 @@ def test_percentile_matches_numpy_linear():
 def test_imputed_cost():
     # 0.0104 $/h at 36 tok/s: 36*3600 = 129,600 tok/h -> $0.0802 per 1M tokens
     assert usd_per_million(36, 0.0104) == pytest.approx(0.0802, abs=1e-4)
-    assert usd_per_million(0) is None
-    assert usd_per_million(None) is None
+    assert usd_per_million(0, 0.0104) is None
+    assert usd_per_million(None, 0.0104) is None
+    assert usd_per_million(36, None) is None  # unknown instance: no price, so no cost
+
+
+def test_price_per_host():
+    assert pricing.price_per_hour("t3.micro") == 0.0104
+    # The plan's "is ~10x the price worth it?" pair.
+    assert 8 < pricing.price_per_hour("m7i-flex.large") / pricing.price_per_hour("t3.micro") < 10
+    assert pricing.price_per_hour("x9.mystery") is None
+    assert pricing.price_per_hour(None) is None
 
 
 def test_flags():
@@ -50,13 +59,18 @@ def test_summarize():
         {"decode_tok_s": v, "prefill_tok_s": 200, "ttft_ms": 50, "text_bytes_s": v * 4, "steal_pct": s}
         for v, s in [(50, 0), (52, 0), (48, 0), (51, 9), (49, 0)]
     ]
-    s = summarize(samples)
+    s = summarize(samples, price_per_hour=0.0104)
     assert s["n"] == 5
     assert s["metrics"]["decode_tok_s"]["median"] == 50
     assert s["metrics"]["decode_tok_s"]["min"] == 48
     assert s["flags"]["throttled"] == 1 and s["flagged"] is True
-    assert s["cost"]["usd_per_1m_tokens"] == usd_per_million(50)
-    assert s["cost"]["usd_per_1m_bytes"] == usd_per_million(200)
+    assert s["cost"]["price_per_hour"] == 0.0104
+    assert s["cost"]["usd_per_1m_tokens"] == usd_per_million(50, 0.0104)
+    assert s["cost"]["usd_per_1m_bytes"] == usd_per_million(200, 0.0104)
+    # The same speed on a ~9x pricier instance costs ~9x more per token.
+    big = summarize(samples, price_per_hour=0.09576)
+    assert big["cost"]["usd_per_1m_tokens"] / s["cost"]["usd_per_1m_tokens"] == pytest.approx(9.2, abs=0.05)
+    assert summarize(samples)["cost"]["usd_per_1m_tokens"] is None
 
 
 # ----- sweep expansion ---------------------------------------------------------------
@@ -183,6 +197,30 @@ def test_run_loop_happy_path():
     assert samples[0]["text_bytes_s"] == 400.0  # 4 bytes/token at 100 tok/s
     assert summary["metrics"]["decode_tok_s"]["median"] == 100.0
     assert summary["load"]["load_time_s"] == 0.5
+
+
+def test_run_loop_tags_host_and_prices_by_it():
+    spec = SweepSpec(model_id="m", quant="Q8_0", repeats=2, warmup=0)
+    w = FakeWorker()
+    w.host = {**w.host, "instance_type": "m7i-flex.large", "cpu_model": "Intel Xeon Platinum 8488C"}
+    _, store, events = run_to_end(spec, worker=w)
+    summary = store.configs[0][3]
+    assert summary["host"]["instance_type"] == "m7i-flex.large"
+    assert summary["cost"]["price_per_hour"] == pricing.price_per_hour("m7i-flex.large")
+    # 100 tok/s on the fake worker: 0.09576 $/h / 360,000 tok/h * 1e6
+    assert summary["cost"]["usd_per_1m_tokens"] == pytest.approx(0.266, abs=1e-3)
+    assert summary["metrics"]["cpu_user_pct"]["median"] == 95.0
+    done = next(d for e, d in events if e == "config_done")
+    assert done["summary"]["host"]["instance_type"] == "m7i-flex.large"
+
+
+def test_run_loop_old_worker_without_host():
+    w = FakeWorker()
+    w.host = None
+    _, store, events = run_to_end(SweepSpec(model_id="m", quant="Q8_0", repeats=1, warmup=0), worker=w)
+    summary = store.configs[0][3]
+    assert events[-1] == ("done", {"state": "done"})
+    assert summary["host"] == {} and summary["cost"]["usd_per_1m_tokens"] is None
 
 
 def test_run_loop_reloads_only_when_server_settings_change():

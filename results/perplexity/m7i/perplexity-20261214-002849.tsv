@@ -1,0 +1,4 @@
+file	ppl	ppl_err	seconds	steal_pct	status
+granite-4.0-h-350m-bf16.gguf	25.7619	0.98603	128	0.0	ok
+granite-4.0-h-350m.F16.gguf	25.7591	0.98599	118	0.0	ok
+LFM2.5-350M-F16.gguf	998.0225	63.35123	93	0.0	ok

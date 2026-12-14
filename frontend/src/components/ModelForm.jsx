@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { ApiError, api } from '../api/client.js';
 
 const FAMILIES = ['MHA', 'GQA', 'SSM', 'Hybrid'];
-const TIERS = ['130M', '350M', '0.5B'];
+const TIERS = ['130M', '350M', '0.5B', '1.5B'];
 
 const EMPTY = {
   id: '',

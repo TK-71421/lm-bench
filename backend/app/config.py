@@ -13,4 +13,5 @@ MONGO_DB = os.getenv("MONGO_DB", "llmlab")
 WORKER_URL = os.getenv("WORKER_URL", "http://127.0.0.1:8001")
 
 MODELS_JSON = REPO_ROOT / "config" / "models.json"
+INSTANCES_JSON = REPO_ROOT / "config" / "instances.json"
 REFERENCE_TEXT = REPO_ROOT / "config" / "reference_text.txt"

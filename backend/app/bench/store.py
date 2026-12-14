@@ -23,7 +23,8 @@ class RunStore(Protocol):
 
         config   the RunConfig (config.model_dump() gives a plain dict)
         samples  the timed runs' metrics dicts (warmups excluded), each with a "flags" list
-        summary  stats.summarize(samples) + "load" (load time, memory, model_info)
+        summary  stats.summarize(samples, price) + "load" (load time, memory, model_info)
+                 + "host" (instance type, CPU model, arch; see runner._host)
         """
 
     async def run_finished(self, run_id: str, state: str, done: int, error: str | None) -> None:
@@ -64,6 +65,7 @@ class MongoRunStore:
                 "label": config.label,
                 "model_id": config.model_id,
                 "quant": config.quant,
+                "host": summary.get("host") or {},  # top level, so results can be filtered by host
                 "config": config.model_dump(),
                 "samples": samples,
                 "summary": summary,

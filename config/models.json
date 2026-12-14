@@ -1,6 +1,6 @@
 {
   "llama_cpp_build": "b12600",
-  "notes": "params_m is the nominal size from the model name. files maps quantization -> GGUF filename in the repo. Sizes are checked at download time against the Hugging Face API.",
+  "notes": "params_m is the nominal size from the model name. files maps quantization -> GGUF filename in the repo. Sizes are checked at download time against the Hugging Face API. Quant keys starting with 'x-' are the CSE 5306 Experiment 2 files: made by us from the model's F16 file with the pinned llama-quantize (download_models.py passes the key without 'x-' as the quantization type). They are separate keys so they never mix with the published files that Experiment 1 uses.",
   "models": [
     {
       "id": "gpt2-124m",
@@ -61,8 +61,23 @@
       "chat": true,
       "repo": "bartowski/SmolLM2-360M-Instruct-GGUF",
       "files": {
+        "F16": "SmolLM2-360M-Instruct-f16.gguf",
         "Q8_0": "SmolLM2-360M-Instruct-Q8_0.gguf",
-        "Q4_K_M": "SmolLM2-360M-Instruct-Q4_K_M.gguf"
+        "Q4_K_M": "SmolLM2-360M-Instruct-Q4_K_M.gguf",
+        "x-Q8_0": "smollm2-360m.x-Q8_0.gguf",
+        "x-Q6_K": "smollm2-360m.x-Q6_K.gguf",
+        "x-Q5_K_M": "smollm2-360m.x-Q5_K_M.gguf",
+        "x-Q4_K_M": "smollm2-360m.x-Q4_K_M.gguf",
+        "x-Q4_0": "smollm2-360m.x-Q4_0.gguf",
+        "x-Q3_K_M": "smollm2-360m.x-Q3_K_M.gguf"
+      },
+      "local_quants": {
+        "x-Q8_0": "F16",
+        "x-Q6_K": "F16",
+        "x-Q5_K_M": "F16",
+        "x-Q4_K_M": "F16",
+        "x-Q4_0": "F16",
+        "x-Q3_K_M": "F16"
       }
     },
     {
@@ -75,8 +90,23 @@
       "chat": false,
       "repo": "mradermacher/mamba-370m-hf-GGUF",
       "files": {
+        "F16": "mamba-370m-hf.f16.gguf",
         "Q8_0": "mamba-370m-hf.Q8_0.gguf",
-        "Q4_K_M": "mamba-370m-hf.Q4_K_M.gguf"
+        "Q4_K_M": "mamba-370m-hf.Q4_K_M.gguf",
+        "x-Q8_0": "mamba-370m.x-Q8_0.gguf",
+        "x-Q6_K": "mamba-370m.x-Q6_K.gguf",
+        "x-Q5_K_M": "mamba-370m.x-Q5_K_M.gguf",
+        "x-Q4_K_M": "mamba-370m.x-Q4_K_M.gguf",
+        "x-Q4_0": "mamba-370m.x-Q4_0.gguf",
+        "x-Q3_K_M": "mamba-370m.x-Q3_K_M.gguf"
+      },
+      "local_quants": {
+        "x-Q8_0": "F16",
+        "x-Q6_K": "F16",
+        "x-Q5_K_M": "F16",
+        "x-Q4_K_M": "F16",
+        "x-Q4_0": "F16",
+        "x-Q3_K_M": "F16"
       }
     },
     {
@@ -89,10 +119,25 @@
       "chat": true,
       "repo": "LiquidAI/LFM2.5-350M-GGUF",
       "files": {
+        "F16": "LFM2.5-350M-F16.gguf",
         "Q8_0": "LFM2.5-350M-Q8_0.gguf",
         "Q4_K_M": "LFM2.5-350M-Q4_K_M.gguf",
         "Q4_0": "LFM2.5-350M-Q4_0.gguf",
-        "QAD-Q4_0": "LFM2.5-350M-QAD-Q4_0.gguf"
+        "QAD-Q4_0": "LFM2.5-350M-QAD-Q4_0.gguf",
+        "x-Q8_0": "lfm2.5-350m.x-Q8_0.gguf",
+        "x-Q6_K": "lfm2.5-350m.x-Q6_K.gguf",
+        "x-Q5_K_M": "lfm2.5-350m.x-Q5_K_M.gguf",
+        "x-Q4_K_M": "lfm2.5-350m.x-Q4_K_M.gguf",
+        "x-Q4_0": "lfm2.5-350m.x-Q4_0.gguf",
+        "x-Q3_K_M": "lfm2.5-350m.x-Q3_K_M.gguf"
+      },
+      "local_quants": {
+        "x-Q8_0": "F16",
+        "x-Q6_K": "F16",
+        "x-Q5_K_M": "F16",
+        "x-Q4_K_M": "F16",
+        "x-Q4_0": "F16",
+        "x-Q3_K_M": "F16"
       }
     },
     {
@@ -105,9 +150,27 @@
       "chat": true,
       "repo": "ibm-granite/granite-4.0-h-350m-GGUF",
       "files": {
+        "BF16": "granite-4.0-h-350m-bf16.gguf",
         "Q8_0": "granite-4.0-h-350m-Q8_0.gguf",
-        "Q4_K_M": "granite-4.0-h-350m-Q4_K_M.gguf"
-      }
+        "Q4_K_M": "granite-4.0-h-350m-Q4_K_M.gguf",
+        "F16": "granite-4.0-h-350m.F16.gguf",
+        "x-Q8_0": "granite-4.0-h-350m.x-Q8_0.gguf",
+        "x-Q6_K": "granite-4.0-h-350m.x-Q6_K.gguf",
+        "x-Q5_K_M": "granite-4.0-h-350m.x-Q5_K_M.gguf",
+        "x-Q4_K_M": "granite-4.0-h-350m.x-Q4_K_M.gguf",
+        "x-Q4_0": "granite-4.0-h-350m.x-Q4_0.gguf",
+        "x-Q3_K_M": "granite-4.0-h-350m.x-Q3_K_M.gguf"
+      },
+      "local_quants": {
+        "F16": "BF16",
+        "x-Q8_0": "F16",
+        "x-Q6_K": "F16",
+        "x-Q5_K_M": "F16",
+        "x-Q4_K_M": "F16",
+        "x-Q4_0": "F16",
+        "x-Q3_K_M": "F16"
+      },
+      "quant_notes": "Only BF16 is published; F16 is converted locally from it (llama-quantize ... F16)."
     },
     {
       "id": "qwen2.5-0.5b",
@@ -119,9 +182,46 @@
       "chat": true,
       "repo": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
       "files": {
+        "F16": "qwen2.5-0.5b-instruct-fp16.gguf",
         "Q8_0": "qwen2.5-0.5b-instruct-q8_0.gguf",
-        "Q4_K_M": "qwen2.5-0.5b-instruct-q4_k_m.gguf"
+        "Q4_K_M": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+        "x-Q8_0": "qwen2.5-0.5b.x-Q8_0.gguf",
+        "x-Q6_K": "qwen2.5-0.5b.x-Q6_K.gguf",
+        "x-Q5_K_M": "qwen2.5-0.5b.x-Q5_K_M.gguf",
+        "x-Q4_K_M": "qwen2.5-0.5b.x-Q4_K_M.gguf",
+        "x-Q4_0": "qwen2.5-0.5b.x-Q4_0.gguf",
+        "x-Q3_K_M": "qwen2.5-0.5b.x-Q3_K_M.gguf"
+      },
+      "local_quants": {
+        "x-Q8_0": "F16",
+        "x-Q6_K": "F16",
+        "x-Q5_K_M": "F16",
+        "x-Q4_K_M": "F16",
+        "x-Q4_0": "F16",
+        "x-Q3_K_M": "F16"
+      }
+    },
+    {
+      "id": "qwen2.5-1.5b",
+      "name": "Qwen2.5-1.5B-Instruct",
+      "tier": "1.5B",
+      "family": "GQA",
+      "arch_notes": "Qwen2.5-0.5B's architecture at 3x the size. The capacity-cliff model: its 1.1 GB Q4_K_M file does not fit in a t3.micro's 1 GiB of RAM",
+      "params_m": 1540,
+      "chat": true,
+      "repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "files": {
+        "Q4_K_M": "qwen2.5-1.5b-instruct-q4_k_m.gguf"
       }
     }
+  ],
+  "exp2_levels": [
+    "F16",
+    "x-Q8_0",
+    "x-Q6_K",
+    "x-Q5_K_M",
+    "x-Q4_K_M",
+    "x-Q4_0",
+    "x-Q3_K_M"
   ]
 }

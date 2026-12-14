@@ -8,6 +8,15 @@ Examples:
     python3 download_models.py --dry-run
     python3 download_models.py
     python3 download_models.py --only smollm2-135m mamba-130m --quant Q8_0 Q4_K_M
+
+CSE 5306 performance evaluation (see docs/performance-eval-plan.md):
+    EXP="smollm2-360m lfm2.5-350m granite-4.0-h-350m mamba-370m qwen2.5-0.5b"
+    python3 download_models.py --only $EXP --quant Q4_K_M         # Experiment 1, every host
+    python3 download_models.py --only $EXP --exp2                 # Experiment 2, m7i only (~15 GB)
+    python3 download_models.py --only qwen2.5-1.5b                # capacity cliff (1.1 GB)
+
+Keys starting with "x-" (x-Q4_K_M, ...) are files we quantize ourselves from F16; the key
+without "x-" is the llama-quantize type. --exp2 selects the 16-bit sources and every x- level.
 """
 
 import argparse
@@ -63,10 +72,13 @@ def main() -> int:
     ap.add_argument("--dest", type=Path, default=DEFAULT_DEST)
     ap.add_argument("--only", nargs="*", help="model ids to include (default: all)")
     ap.add_argument("--quant", nargs="*", help="quantizations to include (default: all listed)")
+    ap.add_argument("--exp2", action="store_true", help="add the 16-bit sources and every Experiment 2 level")
     ap.add_argument("--dry-run", action="store_true", help="show the plan and disk check, download nothing")
     args = ap.parse_args()
 
     manifest = json.loads(args.manifest.read_text())
+    if args.exp2:
+        args.quant = [*(args.quant or []), "BF16", *manifest["exp2_levels"]]
     plan = []  # (model id, filename, url, size, target)
     derived = []  # (model id, quant, source file, target): quantized locally after downloading
     for m in manifest["models"]:
@@ -122,14 +134,15 @@ def main() -> int:
     for mid, quant, source, target in derived:
         if target.exists():
             continue
-        print(f"\n[{mid}] {target.name}: llama-quantize {source.name} -> {quant}")
+        qtype = quant.removeprefix("x-")  # x-Q4_K_M = our own Q4_K_M
+        print(f"\n[{mid}] {target.name}: llama-quantize {source.name} -> {qtype}")
         if not source.exists():
             print(f"  source {source.name} missing; download it first", file=sys.stderr)
             return 1
         part = target.with_suffix(".gguf.part")
         # Write to disk, not /tmp: on Amazon Linux /tmp is a ~450 MB RAM disk.
         subprocess.run(
-            [str(QUANTIZE), str(source), str(part), quant, "2"],
+            [str(QUANTIZE), str(source), str(part), qtype, "2"],
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

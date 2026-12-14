@@ -1,0 +1,6 @@
+model,label,t3micro,t3small,m7iflexlarge
+smollm2-360m,SmolLM2-360M-Instruct,6.66174,nan,3.91803
+lfm2.5-350m,LFM2.5-350M,2.75906,nan,1.17276
+granite-4.0-h-350m,Granite-4.0-H-350M,3.23136,nan,1.7004
+mamba-370m,Mamba-370M,8.28893,nan,4.6658
+qwen2.5-0.5b,Qwen2.5-0.5B-Instruct,6.4029,nan,3.72465

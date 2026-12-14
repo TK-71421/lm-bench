@@ -29,3 +29,6 @@ Thumbs.db
 *.log
 *.out
 *.synctex.gz
+
+# Measurement data, not build output: keep the vmstat logs despite *.log above
+!results/vmstat/*.log

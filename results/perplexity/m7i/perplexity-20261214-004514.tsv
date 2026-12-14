@@ -1,0 +1,2 @@
+file	ppl	ppl_err	seconds	steal_pct	status
+qwen2.5-0.5b-instruct-fp16.gguf	18.7385	0.63486	137	0.0	ok

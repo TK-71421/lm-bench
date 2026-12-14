@@ -1,0 +1,11 @@
+host,model,tok_s_1thread,tok_s_2threads,speedup
+t3.micro,smollm2-360m,18.258,20.788,1.13857
+t3.micro,lfm2.5-350m,29.114,35.799,1.22961
+t3.micro,granite-4.0-h-350m,24.82,29.454,1.1867
+t3.micro,mamba-370m,18.91,22.202,1.17409
+t3.micro,qwen2.5-0.5b,14.766,17.277,1.17005
+m7i-flex.large,smollm2-360m,27.305,32.194,1.17905
+m7i-flex.large,lfm2.5-350m,33.404,38.742,1.1598
+m7i-flex.large,granite-4.0-h-350m,30.056,35.404,1.17793
+m7i-flex.large,mamba-370m,27.547,30.344,1.10154
+m7i-flex.large,qwen2.5-0.5b,20.899,24.752,1.18436

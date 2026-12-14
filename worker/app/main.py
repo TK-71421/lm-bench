@@ -13,13 +13,16 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 
 from . import procstats, settings
+from .host import host_info
 from .llama import LlamaServer
-from .schemas import GenerateRequest, ServerConfig, TokenizeRequest
+from .monitor import VmstatLogger
+from .schemas import GenerateRequest, MonitorStart, ServerConfig, TokenizeRequest
 
 server = LlamaServer()
+vmstat = VmstatLogger()
 # One operation at a time: two runs at once would compete for 2 vCPUs and spoil both measurements.
 busy = asyncio.Lock()
 
@@ -28,6 +31,7 @@ busy = asyncio.Lock()
 async def lifespan(app: FastAPI):
     yield
     await server.stop()  # don't leave llama-server running when the worker exits
+    vmstat.stop()
 
 
 app = FastAPI(title="LLM benchmark worker", lifespan=lifespan)
@@ -57,9 +61,39 @@ async def health():
 @app.get("/system")
 async def system():
     info = procstats.system_info()
+    # The first call asks the EC2 metadata service (up to ~2 s); later calls hit the cache.
+    info["host"] = await asyncio.to_thread(host_info)
     if server.pid:
         info["llama_server_mem_kb"] = procstats.process_memory_kb(server.pid)
     return info
+
+
+# vmstat logging during a sweep. Not behind the `busy` lock: it has to run *while* benchmarks hold it.
+@app.post("/monitor/start")
+async def monitor_start(req: MonitorStart):
+    try:
+        return {"log": vmstat.start(req.label)}
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    except RuntimeError as e:
+        raise HTTPException(409, str(e)) from e
+    except FileNotFoundError as e:  # vmstat isn't installed (procps-ng provides it)
+        raise HTTPException(500, f"vmstat not available: {e}") from e
+
+
+@app.post("/monitor/stop")
+async def monitor_stop():
+    return {"log": vmstat.stop()}
+
+
+@app.get("/monitor/logs/{name}", response_class=PlainTextResponse)
+async def monitor_log(name: str):
+    try:
+        return vmstat.path(name).read_text()
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    except FileNotFoundError as e:
+        raise HTTPException(404, f"No log {name}") from e
 
 
 @app.get("/models")

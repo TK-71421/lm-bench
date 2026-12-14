@@ -1,0 +1,12 @@
+{
+  "notes": "On-demand Linux price per hour, used only to IMPUTE cost per token (the free plan pays from credits). Re-check every price on https://aws.amazon.com/ec2/pricing/on-demand/ for the region the instances actually ran in, and update `checked` before the report uses them. Keys must match the instance type the worker reads from EC2 instance metadata.",
+  "region": "us-east-2",
+  "checked": "2026-12-12 (from the plan, not yet re-verified on the pricing page)",
+  "instances": {
+    "t3.micro": {"usd_per_hour": 0.0104, "vcpus": 2, "mem_gib": 1, "arch": "x86_64", "burstable": true, "baseline_cpu_pct": 10},
+    "t3.small": {"usd_per_hour": 0.0208, "vcpus": 2, "mem_gib": 2, "arch": "x86_64", "burstable": true, "baseline_cpu_pct": 20},
+    "t4g.small": {"usd_per_hour": 0.0168, "vcpus": 2, "mem_gib": 2, "arch": "aarch64", "burstable": true, "baseline_cpu_pct": 20},
+    "c7i-flex.large": {"usd_per_hour": 0.08479, "vcpus": 2, "mem_gib": 4, "arch": "x86_64", "burstable": false},
+    "m7i-flex.large": {"usd_per_hour": 0.09576, "vcpus": 2, "mem_gib": 8, "arch": "x86_64", "burstable": false}
+  }
+}

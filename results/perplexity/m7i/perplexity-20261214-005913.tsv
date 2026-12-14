@@ -1,0 +1,7 @@
+file	ppl	ppl_err	seconds	steal_pct	status
+lfm2.5-350m.x-Q3_K_M.gguf	1531.1892	94.63376	42	0.0	ok
+lfm2.5-350m.x-Q4_0.gguf	2892.7878	183.72263	50	0.0	ok
+lfm2.5-350m.x-Q4_K_M.gguf	2127.8846	141.62235	41	0.0	ok
+lfm2.5-350m.x-Q5_K_M.gguf	1038.6649	66.72909	43	0.0	ok
+lfm2.5-350m.x-Q6_K.gguf	937.5666	59.09229	56	0.0	ok
+lfm2.5-350m.x-Q8_0.gguf	1029.7132	65.31022	49	0.0	ok

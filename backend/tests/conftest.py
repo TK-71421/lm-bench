@@ -31,6 +31,21 @@ class FakeWorker:
         self.steal_pct = 0.0
         self.delay_s = 0.0
         self.fail_on_generate: str | None = None
+        # What GET /system reports under "host". Set to None to fake an old worker without host tagging.
+        self.host: dict | None = {
+            "instance_type": "t3.micro",
+            "region": "us-east-2",
+            "cpu_model": "Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz",
+            "arch": "x86_64",
+            "vcpus": 2,
+            "threads_per_core": 2,
+        }
+
+    async def system(self):
+        info = {"cpus": 2, "mem_total_mb": 916}
+        if self.host is not None:
+            info["host"] = self.host
+        return info
 
     async def start_server(self, model_id, file, **settings):
         self.started.append((model_id, file))
@@ -73,6 +88,10 @@ class FakeWorker:
                 "peak_rss_mb": 170.0,
                 "peak_rss_is_per_run": True,
                 "steal_pct": self.steal_pct,
+                "cpu_user_pct": 95.0 - self.steal_pct,
+                "cpu_system_pct": 3.0,
+                "cpu_iowait_pct": 0.0,
+                "cpu_idle_pct": 2.0,
                 "major_faults": 0,
                 "swap_used_mb": 40.0,
                 "swap_delta_mb": 0.0,

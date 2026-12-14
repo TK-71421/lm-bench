@@ -10,10 +10,6 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 
-# On-demand price of the instance, used only to *impute* cost (the free tier costs $0).
-# t3.micro, Linux, us-east-2. Check https://aws.amazon.com/ec2/pricing/on-demand/
-INSTANCE_PRICE_PER_HOUR = 0.0104
-
 # A run is flagged when the instance itself distorted the measurement.
 STEAL_PCT_MAX = 5.0  # CPU steal above this: the t3 was throttled (out of CPU credits) or a noisy neighbour
 MAJOR_FAULTS_MAX = 100  # pages read from disk during the run: model weights were evicted from RAM
@@ -30,6 +26,11 @@ METRICS = (
     "steal_pct",
     "major_faults",
     "swap_delta_mb",
+    # Where the CPU time went during the run (all vCPUs together, % of time). See worker procstats.
+    "cpu_user_pct",
+    "cpu_system_pct",
+    "cpu_iowait_pct",
+    "cpu_idle_pct",
 )
 
 
@@ -62,10 +63,11 @@ def describe(values: Iterable[float]) -> dict:
     }
 
 
-def usd_per_million(rate_per_s: float | None, price_per_hour: float = INSTANCE_PRICE_PER_HOUR) -> float | None:
+def usd_per_million(rate_per_s: float | None, price_per_hour: float | None) -> float | None:
     """Imputed cost of producing 1M units (tokens or bytes) at `rate_per_s` on a dedicated instance:
-    price/hour ÷ (units/s × 3600 s/hour) × 1e6."""
-    if not rate_per_s:
+    price/hour ÷ (units/s × 3600 s/hour) × 1e6. The price is the instance's on-demand $/hour
+    (bench/pricing.py); None if the instance type is unknown."""
+    if not rate_per_s or price_per_hour is None:
         return None
     return round(price_per_hour / (rate_per_s * 3600) * 1e6, 4)
 
@@ -90,7 +92,7 @@ def text_bytes_per_s(sample: dict) -> float | None:
     return round(sample["output_bytes"] / (gen_ms / 1000), 3)
 
 
-def summarize(samples: list[dict]) -> dict:
+def summarize(samples: list[dict], price_per_hour: float | None = None) -> dict:
     """Summary of one configuration's timed samples.
 
     {
@@ -98,8 +100,10 @@ def summarize(samples: list[dict]) -> dict:
       "metrics": {"decode_tok_s": {"n", "median", "p95", "min", "max"}, ...},
       "flags": {"throttled": 0, "paging": 1, "swapping": 0},
       "flagged": true,                       # any sample flagged
-      "cost": {"usd_per_1m_tokens", "usd_per_1m_bytes", "usd_per_1m_prompt_tokens"},
+      "cost": {"price_per_hour", "usd_per_1m_tokens", "usd_per_1m_bytes", "usd_per_1m_prompt_tokens"},
     }
+
+    `price_per_hour` is the $/hour of the instance the samples ran on; without it the costs are None.
 
     p95 of a *time* (ttft_ms) is the slow tail; p95 of a *rate* (tok/s) is the fast tail.
     The dashboard should show p95 latency, and median rates.
@@ -115,8 +119,9 @@ def summarize(samples: list[dict]) -> dict:
         "flags": flag_counts,
         "flagged": any(flag_counts.values()),
         "cost": {
-            "usd_per_1m_tokens": usd_per_million(metrics["decode_tok_s"]["median"]),
-            "usd_per_1m_bytes": usd_per_million(metrics["text_bytes_s"]["median"]),
-            "usd_per_1m_prompt_tokens": usd_per_million(metrics["prefill_tok_s"]["median"]),
+            "price_per_hour": price_per_hour,
+            "usd_per_1m_tokens": usd_per_million(metrics["decode_tok_s"]["median"], price_per_hour),
+            "usd_per_1m_bytes": usd_per_million(metrics["text_bytes_s"]["median"], price_per_hour),
+            "usd_per_1m_prompt_tokens": usd_per_million(metrics["prefill_tok_s"]["median"], price_per_hour),
         },
     }

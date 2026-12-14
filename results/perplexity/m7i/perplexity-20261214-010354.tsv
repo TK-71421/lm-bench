@@ -1,0 +1,7 @@
+file	ppl	ppl_err	seconds	steal_pct	status
+granite-4.0-h-350m.x-Q3_K_M.gguf	50.4309	2.03433	57	0.0	ok
+granite-4.0-h-350m.x-Q4_0.gguf	32.0103	1.24306	68	0.0	ok
+granite-4.0-h-350m.x-Q4_K_M.gguf	29.6912	1.15610	60	0.0	ok
+granite-4.0-h-350m.x-Q5_K_M.gguf	27.4762	1.06301	55	0.0	ok
+granite-4.0-h-350m.x-Q6_K.gguf	26.5155	1.01673	65	0.0	ok
+granite-4.0-h-350m.x-Q8_0.gguf	25.8226	0.98785	75	0.0	ok

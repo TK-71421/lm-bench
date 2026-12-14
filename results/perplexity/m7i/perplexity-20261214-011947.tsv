@@ -1,0 +1,7 @@
+file	ppl	ppl_err	seconds	steal_pct	status
+mamba-370m.x-Q3_K_M.gguf	30.5706	1.10861	132	0.0	ok
+mamba-370m.x-Q4_0.gguf	15.3754	0.49600	136	0.0	ok
+mamba-370m.x-Q4_K_M.gguf	15.0158	0.48711	130	0.0	ok
+mamba-370m.x-Q5_K_M.gguf	13.5172	0.43808	137	0.0	ok
+mamba-370m.x-Q6_K.gguf	13.1675	0.42270	137	0.9	ok
+mamba-370m.x-Q8_0.gguf	11.6897	0.36317	141	0.0	ok

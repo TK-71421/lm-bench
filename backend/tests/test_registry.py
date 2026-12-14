@@ -109,7 +109,10 @@ def test_ex4_import_is_idempotent(client, fake_worker):
     assert set(models) == {m["id"] for m in expected}
     lfm = models["lfm2.5-350m"]
     assert lfm["family"] == "Hybrid"
-    assert {v["quant"] for v in lfm["variants"]} == {"Q8_0", "Q4_K_M", "Q4_0", "QAD-Q4_0"}
+    lfm_files = next(m["files"] for m in expected if m["id"] == "lfm2.5-350m")
+    assert {v["quant"] for v in lfm["variants"]} == set(lfm_files)
+    # The published files, plus the F16 source and the Experiment 2 levels (x-...).
+    assert {"Q8_0", "Q4_K_M", "Q4_0", "QAD-Q4_0", "F16", "x-Q4_K_M"} <= set(lfm_files)
 
     # Pretend a tokenizer profile was measured, then import again:
     # nothing is duplicated and the measurement survives.

@@ -1,0 +1,7 @@
+file	ppl	ppl_err	seconds	steal_pct	status
+qwen2.5-0.5b.x-Q3_K_M.gguf	20.0469	0.69052	56	0.0	ok
+qwen2.5-0.5b.x-Q4_0.gguf	20.9876	0.72664	48	0.0	ok
+qwen2.5-0.5b.x-Q4_K_M.gguf	19.2208	0.65366	122	0.0	ok
+qwen2.5-0.5b.x-Q5_K_M.gguf	19.1077	0.64957	241	0.0	ok
+qwen2.5-0.5b.x-Q6_K.gguf	18.8426	0.63905	58	0.0	ok
+qwen2.5-0.5b.x-Q8_0.gguf	18.7942	0.63655	48	1.0	ok

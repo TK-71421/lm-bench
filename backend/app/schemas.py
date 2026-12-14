@@ -25,7 +25,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 Family = Literal["MHA", "GQA", "SSM", "Hybrid"]
-Tier = Literal["130M", "350M", "0.5B"]
+Tier = Literal["130M", "350M", "0.5B", "1.5B"]
 SLUG = r"^[a-z0-9][a-z0-9._-]*$"
 
 

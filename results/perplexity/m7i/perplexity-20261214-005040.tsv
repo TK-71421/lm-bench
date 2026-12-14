@@ -1,0 +1,7 @@
+file	ppl	ppl_err	seconds	steal_pct	status
+smollm2-360m.x-Q3_K_M.gguf	15.2747	0.50292	58	0.0	ok
+smollm2-360m.x-Q4_0.gguf	15.6135	0.50787	43	0.0	ok
+smollm2-360m.x-Q4_K_M.gguf	14.1150	0.46250	108	0.0	ok
+smollm2-360m.x-Q5_K_M.gguf	13.9164	0.45061	211	0.0	ok
+smollm2-360m.x-Q6_K.gguf	13.7328	0.44552	49	0.0	ok
+smollm2-360m.x-Q8_0.gguf	13.6772	0.44331	44	0.0	ok

@@ -26,7 +26,7 @@ import styles from './ModelsPage.module.scss';
 // Constants that never change live outside the component, so they aren't recreated
 // on every render and don't need to be listed as effect dependencies.
 const FAMILIES = ['MHA', 'GQA', 'SSM', 'Hybrid'];
-const TIER_ORDER = { '130M': 0, '350M': 1, '0.5B': 2 };
+const TIER_ORDER = { '130M': 0, '350M': 1, '0.5B': 2, '1.5B': 3 };
 
 export default function ModelsPage() {
   // ---------------------------------------------------------------------------------
