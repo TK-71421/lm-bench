@@ -32,3 +32,6 @@ Thumbs.db
 
 # Measurement data, not build output: keep the vmstat logs despite *.log above
 !results/vmstat/*.log
+
+# Editor swap files
+*.swp
